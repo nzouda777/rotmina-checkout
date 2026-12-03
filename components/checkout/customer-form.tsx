@@ -329,7 +329,7 @@ export function CustomerForm({ initialData, onSubmit, onCountryChange }: Custome
             onChange={handleChange}
             onBlur={handleEmailBlur}
             placeholder={t('customerForm.email')}
-            className={`w-full px-4 py-3 rounded-lg border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-colors ${errors.email ? 'border-destructive' : 'border-input'
+            className={`w-full px-1 py-3 rounded-none border-0 border-b bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none focus:shadow-[0_1px_0_0_#000] transition-colors ${errors.email ? 'border-destructive' : 'border-black'
               }`}
           />
           {errors.email && (
@@ -362,7 +362,7 @@ export function CustomerForm({ initialData, onSubmit, onCountryChange }: Custome
                 value="ישראל "
                 onChange={handleChange}
                 placeholder={t('customerForm.countryRegion')}
-                className={`w-full px-4 py-3 rounded-lg border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-colors ${errors.country ? 'border-destructive' : 'border-input'
+                className={`w-full px-1 py-3 rounded-none border-0 border-b bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none focus:shadow-[0_1px_0_0_#000] transition-colors ${errors.country ? 'border-destructive' : 'border-black'
                   }`}
               />
               </>
@@ -374,7 +374,7 @@ export function CustomerForm({ initialData, onSubmit, onCountryChange }: Custome
                   name="country"
                   value={formData.country}
                   onChange={handleChange}
-                  className={`w-full px-4 py-3 pe-12 appearance-none rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-colors cursor-pointer ${errors.country ? 'border-destructive' : 'border-input'
+                  className={`w-full px-1 py-3 pe-12 appearance-none rounded-none border-0 border-b bg-transparent text-foreground focus:outline-none focus:shadow-[0_1px_0_0_#000] transition-colors cursor-pointer ${errors.country ? 'border-destructive' : 'border-black'
                     }`}
                 >
                   <>
@@ -409,7 +409,7 @@ export function CustomerForm({ initialData, onSubmit, onCountryChange }: Custome
                 value={formData.firstName}
                 onChange={handleChange}
                 placeholder={t('customerForm.firstName')}
-                className={`w-full px-4 py-3 rounded-lg border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-colors ${errors.firstName ? 'border-destructive' : 'border-input'
+                className={`w-full px-1 py-3 rounded-none border-0 border-b bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none focus:shadow-[0_1px_0_0_#000] transition-colors ${errors.firstName ? 'border-destructive' : 'border-black'
                   }`}
               />
               {errors.firstName && (
@@ -425,7 +425,7 @@ export function CustomerForm({ initialData, onSubmit, onCountryChange }: Custome
                 value={formData.lastName}
                 onChange={handleChange}
                 placeholder={t('customerForm.lastName')}
-                className={`w-full px-4 py-3 rounded-lg border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-colors ${errors.lastName ? 'border-destructive' : 'border-input'
+                className={`w-full px-1 py-3 rounded-none border-0 border-b bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none focus:shadow-[0_1px_0_0_#000] transition-colors ${errors.lastName ? 'border-destructive' : 'border-black'
                   }`}
               />
               {errors.lastName && (
@@ -450,7 +450,7 @@ export function CustomerForm({ initialData, onSubmit, onCountryChange }: Custome
               role="combobox"
               aria-expanded={showSuggestions && suggestions.length > 0}
               aria-autocomplete="list"
-              className={`w-full px-4 py-3 rounded-lg border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-colors ${errors.address ? 'border-destructive' : 'border-input'
+              className={`w-full px-1 py-3 rounded-none border-0 border-b bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none focus:shadow-[0_1px_0_0_#000] transition-colors ${errors.address ? 'border-destructive' : 'border-black'
                 }`}
             />
             {errors.address && (
@@ -498,7 +498,7 @@ export function CustomerForm({ initialData, onSubmit, onCountryChange }: Custome
               value={formData.city}
               onChange={handleChange}
               placeholder={t('customerForm.city')}
-              className={`w-full px-4 py-3 rounded-lg border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-colors ${errors.city ? 'border-destructive' : 'border-input'
+              className={`w-full px-1 py-3 rounded-none border-0 border-b bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none focus:shadow-[0_1px_0_0_#000] transition-colors ${errors.city ? 'border-destructive' : 'border-black'
                 }`}
             />
             {errors.city && (
@@ -515,7 +515,7 @@ export function CustomerForm({ initialData, onSubmit, onCountryChange }: Custome
                   name="province"
                   value={formData.province || ''}
                   onChange={handleChange}
-                  className={`w-full px-4 py-3 pe-10 appearance-none rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-colors cursor-pointer ${errors.province ? 'border-destructive' : 'border-input'
+                  className={`w-full px-1 py-3 pe-10 appearance-none rounded-none border-0 border-b bg-transparent text-foreground focus:outline-none focus:shadow-[0_1px_0_0_#000] transition-colors cursor-pointer ${errors.province ? 'border-destructive' : 'border-black'
                     }`}
                 >
                   <option value="">{t('customerForm.province')}</option>
@@ -542,7 +542,7 @@ export function CustomerForm({ initialData, onSubmit, onCountryChange }: Custome
                 value={formData.postalCode}
                 onChange={handleChange}
                 placeholder={lang === 'he' ? t('customerForm.postalCodeOptional') : t('customerForm.postalCode')}
-                className={`w-full px-4 py-3 rounded-lg border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-colors ${errors.postalCode ? 'border-destructive' : 'border-input'
+                className={`w-full px-1 py-3 rounded-none border-0 border-b bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none focus:shadow-[0_1px_0_0_#000] transition-colors ${errors.postalCode ? 'border-destructive' : 'border-black'
                   }`}
               />
               {errors.postalCode && (
@@ -561,7 +561,7 @@ export function CustomerForm({ initialData, onSubmit, onCountryChange }: Custome
                   name="phoneDialCode"
                   value={dialCode}
                   onChange={handleDialChange}
-                  className={`h-full appearance-none rounded-lg border bg-background text-foreground ps-3 pe-8 py-3 focus:outline-none focus:ring-2 focus:ring-ring transition-colors cursor-pointer ${errors.phone ? 'border-destructive' : 'border-input'
+                  className={`h-full appearance-none rounded-none border-0 border-b bg-transparent text-foreground ps-1 pe-8 py-3 focus:outline-none focus:shadow-[0_1px_0_0_#000] transition-colors cursor-pointer ${errors.phone ? 'border-destructive' : 'border-black'
                     }`}
                 >
                   {DIAL_CODES.map((entry) => (
@@ -583,7 +583,7 @@ export function CustomerForm({ initialData, onSubmit, onCountryChange }: Custome
                 value={formData.phone}
                 onChange={handleChange}
                 placeholder="50 123 4567"
-                className={`w-full px-4 py-3 rounded-lg border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-colors ${errors.phone ? 'border-destructive' : 'border-input'
+                className={`w-full px-1 py-3 rounded-none border-0 border-b bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none focus:shadow-[0_1px_0_0_#000] transition-colors ${errors.phone ? 'border-destructive' : 'border-black'
                   }`}
               />
             </div>
@@ -597,7 +597,7 @@ export function CustomerForm({ initialData, onSubmit, onCountryChange }: Custome
       {/* Submit Button */}
       <button
         type="submit"
-        className="w-full py-4 px-6 rounded-lg bg-black text-white font-semibold text-base hover:opacity-90 transition-opacity focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+        className="w-full py-4 px-6 rounded-none bg-black text-white font-semibold text-base hover:opacity-90 transition-opacity focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
       >
         {t('customerForm.continueToPayment')}
       </button>

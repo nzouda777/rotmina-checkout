@@ -134,7 +134,7 @@ export function GiftCardForm({
           </div>
           <button
             onClick={onRemove}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 border border-red-200 dark:border-red-800/50 transition-colors flex-shrink-0"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-none text-xs font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 border border-red-200 dark:border-red-800/50 transition-colors flex-shrink-0"
             aria-label={t('giftCardForm.removeGiftCard')}
           >
             <X className="h-3.5 w-3.5" />
@@ -169,15 +169,15 @@ export function GiftCardForm({
           onKeyDown={handleKeyDown}
           placeholder={t('giftCardForm.placeholder')}
           disabled={isLoading}
-          className={`flex-1 px-4 py-3 rounded-lg border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-colors text-sm ${
-            error ? 'border-destructive' : 'border-input'
+          className={`flex-1 px-1 py-3 rounded-none border-0 border-b bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none focus:shadow-[0_1px_0_0_#000] transition-colors text-sm ${
+            error ? 'border-destructive' : 'border-black'
           }`}
         />
         <button
           type="button"
           onClick={handleApply}
           disabled={isLoading || !code.trim()}
-          className="px-5 py-3 rounded-lg border border-input bg-muted/50 text-foreground text-sm font-medium hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+          className="px-5 py-3 rounded-none border border-input bg-muted/50 text-foreground text-sm font-medium hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
         >
           {isLoading ? (
             <>

@@ -228,7 +228,7 @@ export function OrderSummary({ cartData, giftCardAmount = 0, giftCardCode, coupo
         <div className="border-t border-border mt-4 pt-4 flex justify-center">
           <a
             href={storeUrl(lang, '/collections/shop', displayCurrency || cartData.currency)}
-            className="text-xs text-white font-medium hover:opacity-90 transition-opacity bg-black w-full text-center py-2 rounded-md"
+            className="text-xs text-white font-medium hover:opacity-90 transition-opacity bg-black w-full text-center py-2 rounded-none"
           >
             {t('orderSummaryExtra.keepExploring')}
           </a>

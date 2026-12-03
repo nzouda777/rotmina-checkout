@@ -19,7 +19,7 @@ export function CheckoutHeader({ shopName }: CheckoutHeaderProps) {
         <div className="fl ex invisible items-center">
           <button
             onClick={() => setLang(lang === 'he' ? 'en' : 'he')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border bg-muted/50 hover:bg-muted transition-colors text-sm font-medium text-foreground"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-none border border-border bg-muted/50 hover:bg-muted transition-colors text-sm font-medium text-foreground"
             aria-label={lang === 'he' ? 'Switch to English' : 'עבור לעברית'}
           >
             <span className="text-base leading-none">{lang === 'he' ? '🇮🇱' : '🇺🇸'}</span>
@@ -48,7 +48,7 @@ export function CheckoutHeader({ shopName }: CheckoutHeaderProps) {
             <select
               value={currency}
               onChange={(e) => setCurrency(e.target.value as Currency)}
-              className="appearance-none pl-3 pr-7 py-1.5 rounded-full border border-border bg-muted/50 hover:bg-muted transition-colors text-xs font-medium text-foreground cursor-pointer focus:outline-none"
+              className="appearance-none pl-3 pr-7 py-1.5 rounded-none border border-border bg-muted/50 hover:bg-muted transition-colors text-xs font-medium text-foreground cursor-pointer focus:outline-none"
               aria-label="Select currency"
             >
               {CURRENCIES.map((c) => (

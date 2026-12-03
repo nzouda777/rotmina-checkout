@@ -1425,7 +1425,7 @@ export function PaymentForm({
               <button
                 type="button"
                 onClick={() => setPaymentMethod('card')}
-                className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${paymentMethod === 'card'
+                className={`flex flex-col items-center gap-2 p-4 rounded-none border-2 transition-all ${paymentMethod === 'card'
                   ? 'border-foreground bg-foreground/5 shadow-sm'
                   : 'border-border bg-background hover:border-muted-foreground/30'
                   }`}
@@ -1441,7 +1441,7 @@ export function PaymentForm({
               <button
                 type="button"
                 onClick={() => setPaymentMethod('bit')}
-                className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${paymentMethod === 'bit'
+                className={`flex flex-col items-center gap-2 p-4 rounded-none border-2 transition-all ${paymentMethod === 'bit'
                   ? 'border-[#2b5686] bg-gradient-to-b from-[#2b5686]/10 to-[#2eb3b8]/10 shadow-sm'
                   : 'border-border bg-background hover:border-muted-foreground/30'
                   }`}
@@ -1494,7 +1494,7 @@ export function PaymentForm({
                           {/* Tranzila iframe — real card mode */}
                           <div
                             id="credit_card_number"
-                            className="h-11 rounded-lg border border-input bg-background focus-within:ring-2 focus-within:ring-ring transition-shadow w-full relative overflow-hidden"
+                            className="h-11 rounded-none border-0 border-b border-black bg-transparent focus-within:shadow-[0_1px_0_0_#000] transition-shadow w-full relative overflow-hidden"
                             style={{ minHeight: '44px', display: showTestCardInput ? 'none' : 'block' }}
                           />
                           {/* Plain text input — test card mode */}
@@ -1505,7 +1505,7 @@ export function PaymentForm({
                               onChange={(e) => setCardNumberOverride(e.target.value)}
                               placeholder="5430050220380520"
                               maxLength={19}
-                              className={`h-11 px-3 rounded-lg border font-mono tracking-widest focus:outline-none focus:ring-2 transition-shadow w-full bg-background text-foreground ${isTestCardActive ? 'border-green-500 bg-green-50 dark:bg-green-900/20 focus:ring-green-500' : 'border-input focus:ring-ring'}`}
+                              className={`h-11 px-1 rounded-none border-0 border-b font-mono tracking-widest focus:outline-none focus:shadow-[0_1px_0_0_#000] transition-shadow w-full bg-background text-foreground ${isTestCardActive ? 'border-green-500 bg-green-50 dark:bg-green-900/20' : 'border-black'}`}
                             />
                           )}
                         </div>
@@ -1520,7 +1520,7 @@ export function PaymentForm({
                               setIsraeliId(e.target.value)
                               if (errors.israeliId) setErrors(prev => ({ ...prev, israeliId: '' }))
                             }}
-                            className={`h-11 px-3 rounded-lg border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-shadow w-full ${errors.israeliId ? 'border-destructive' : 'border-input'}`}
+                            className={`h-11 px-1 rounded-none border-0 border-b bg-transparent text-foreground focus:outline-none focus:shadow-[0_1px_0_0_#000] transition-shadow w-full ${errors.israeliId ? 'border-destructive' : 'border-black'}`}
                             maxLength={9}
                           />
                           {errors.israeliId && (
@@ -1537,7 +1537,7 @@ export function PaymentForm({
                         {/* Tranzila iframe — real card mode */}
                         <div
                           id="credit_card_number"
-                          className="h-11 rounded-lg border border-input bg-background focus-within:ring-2 focus-within:ring-ring transition-shadow w-full relative overflow-hidden"
+                          className="h-11 rounded-none border-0 border-b border-black bg-transparent focus-within:shadow-[0_1px_0_0_#000] transition-shadow w-full relative overflow-hidden"
                           style={{ minHeight: '44px', display: showTestCardInput ? 'none' : 'block' }}
                         />
                         {/* Plain text input — test card mode */}
@@ -1548,7 +1548,7 @@ export function PaymentForm({
                             onChange={(e) => setCardNumberOverride(e.target.value)}
                             placeholder="5430050220380520"
                             maxLength={19}
-                            className={`h-11 px-3 rounded-lg border font-mono tracking-widest focus:outline-none focus:ring-2 transition-shadow w-full bg-background text-foreground ${isTestCardActive ? 'border-green-500 bg-green-50 dark:bg-green-900/20 focus:ring-green-500' : 'border-input focus:ring-ring'}`}
+                            className={`h-11 px-1 rounded-none border-0 border-b font-mono tracking-widest focus:outline-none focus:shadow-[0_1px_0_0_#000] transition-shadow w-full bg-background text-foreground ${isTestCardActive ? 'border-green-500 bg-green-50 dark:bg-green-900/20' : 'border-black'}`}
                           />
                         )}
                       </div>
@@ -1561,7 +1561,7 @@ export function PaymentForm({
                         </label>
                         <div
                           id="expiry"
-                          className="h-11 rounded-lg border border-input bg-background focus-within:ring-2 focus-within:ring-ring transition-shadow w-full relative overflow-hidden"
+                          className="h-11 rounded-none border-0 border-b border-black bg-transparent focus-within:shadow-[0_1px_0_0_#000] transition-shadow w-full relative overflow-hidden"
                           style={{ minHeight: '44px' }}
                         />
                       </div>
@@ -1571,7 +1571,7 @@ export function PaymentForm({
                         </label>
                         <div
                           id="cvv"
-                          className="h-11 rounded-lg border border-input bg-background focus-within:ring-2 focus-within:ring-ring transition-shadow w-full relative overflow-hidden"
+                          className="h-11 rounded-none border-0 border-b border-black bg-transparent focus-within:shadow-[0_1px_0_0_#000] transition-shadow w-full relative overflow-hidden"
                           style={{ minHeight: '44px' }}
                         />
                       </div>
@@ -1585,7 +1585,7 @@ export function PaymentForm({
                         id="installments"
                         value={installments}
                         onChange={e => setInstallments(parseInt(e.target.value))}
-                        className="w-full px-4 py-3 rounded-lg border border-input bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-colors"
+                        className="w-full px-1 py-3 rounded-none border-0 border-b border-black bg-transparent text-foreground focus:outline-none focus:shadow-[0_1px_0_0_#000] transition-colors"
                       >
                         {/* <option value={1}>{t('paymentForm.fullPayment')}: {formatPrice(chargeAmount)}</option> */}
                         <option value={1} disabled>{t('paymentForm.numberOfPayments')}</option>
@@ -1720,7 +1720,7 @@ export function PaymentForm({
           <button
             type="submit"
             disabled={isSubmitting}
-            className={`w-full sm:flex-1 py-4 px-6 rounded-lg font-semibold text-base transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${paymentMethod === 'bit'
+            className={`w-full sm:flex-1 py-4 px-6 rounded-none font-semibold text-base transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${paymentMethod === 'bit'
               ? 'bg-gradient-to-b from-[#2b5686] to-[#2eb3b8] text-white hover:opacity-90 focus:ring-[#2b5686]'
               : 'bg-black text-white hover:opacity-90 focus:ring-ring'
               }`}
@@ -2005,7 +2005,7 @@ export function PaymentForm({
               <div className="px-6 py-4 border-t border-border bg-muted/30 flex justify-end">
                 <button
                   onClick={() => setShowTerms(false)}
-                  className="py-2 px-6 rounded-lg bg-foreground text-background font-semibold text-sm hover:opacity-90 transition-opacity focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                  className="py-2 px-6 rounded-none bg-foreground text-background font-semibold text-sm hover:opacity-90 transition-opacity focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
                 >
                   {t('paymentForm.close')}
                 </button>
