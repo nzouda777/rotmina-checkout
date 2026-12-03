@@ -597,7 +597,7 @@ export function CustomerForm({ initialData, onSubmit, onCountryChange }: Custome
       {/* Submit Button */}
       <button
         type="submit"
-        className="w-full py-4 px-6 rounded-lg bg-[#7c7a7a45] text-gray-700 font-semibold text-base hover:opacity-90 transition-opacity focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+        className="w-full py-4 px-6 rounded-lg bg-black text-white font-semibold text-base hover:opacity-90 transition-opacity focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
       >
         {t('customerForm.continueToPayment')}
       </button>
