@@ -20,8 +20,8 @@ function SuccessModal() {
   const hasGiftCards = giftCardCodes.length > 0
 
   // "Explore more" must return to the storefront in the checkout language:
-  // en → /en/collections/shop, he → /collections/shop
-  const exploreUrl = storeUrl(lang, '/collections/shop', currency)
+  // en → /en/collections/all, he → /collections/all
+  const exploreUrl = storeUrl(lang, '/collections/all', currency)
 
   const titleLines = t('successModal.title').split('\n')
 

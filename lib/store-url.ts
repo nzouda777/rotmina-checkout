@@ -1,7 +1,7 @@
 // Links back to the public storefront must keep the checkout language:
 // English visitors go to the /en/… version of the site, Hebrew visitors to
-// the root. Example: storeUrl('en', '/collections/shop')
-// → https://rotmina.com/en/collections/shop
+// the root. Example: storeUrl('en', '/collections/all')
+// → https://rotmina.com/en/collections/all
 
 import { withCurrencyParam } from './currency'
 
