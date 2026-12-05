@@ -34,7 +34,7 @@ Le fonctionnement technique est décrit dans [`META_TRACKING.md`](META_TRACKING.
 |---|---|---|---|
 | `NEXT_PUBLIC_META_PIXEL_ID` | ✅ Oui | Non (public) | Pixel **et** CAPI désactivés, aucun événement |
 | `META_CAPI_ACCESS_TOKEN` | ✅ Oui | 🔒 **Oui, serveur uniquement** | Pas d'événements serveur, seulement le Pixel navigateur |
-| `META_GRAPH_API_VERSION` | ➖ Optionnel | Non | `v21.0` par défaut (voir étape 3 : mieux vaut la renseigner) |
+| `META_GRAPH_API_VERSION` | ➖ Optionnel mais fortement recommandé | Non | `v21.0` par défaut, en fin de vie : **renseigne la dernière version** (étape 3) |
 | `META_TEST_EVENT_CODE` | 🧪 Tests seulement | Non | Normal en production |
 | `SHOPIFY_STORE_DOMAIN` | ✅ Oui (déjà en place) | Non | Pas de commande Shopify |
 | `SHOPIFY_ACCESS_TOKEN` | ✅ Oui (déjà en place) | 🔒 Oui | Pas de commande, d'images produits ni de remises |
@@ -49,55 +49,138 @@ Le fonctionnement technique est décrit dans [`META_TRACKING.md`](META_TRACKING.
 
 ## 2. Étape 1 : ID du Pixel (`NEXT_PUBLIC_META_PIXEL_ID`) ✅ obligatoire
 
-Le « Pixel » s'appelle maintenant **dataset** dans Meta. Son ID est un nombre de 15 à 16 chiffres.
+**C'est quoi ?** L'identifiant public du Pixel. Meta l'appelle maintenant **dataset** (ensemble de données). C'est un nombre de 15 à 16 chiffres, par exemple `1234567890123456`. Il n'est **pas secret** : il apparaît déjà dans le code source de la boutique.
 
-**Quel Pixel utiliser ?** Réutilise **celui déjà relié à la boutique** par le canal Facebook & Instagram de Shopify. Ainsi, toutes les campagnes, audiences et conversions restent au même endroit. Le risque de doublon est traité à l'étape 11.
+### Prérequis
 
-1. Va sur <https://business.facebook.com/events_manager2>.
-2. Sélectionne le bon portefeuille business en haut à gauche.
-3. Dans la colonne de gauche, ouvre **Sources de données** (*Data sources*) et clique sur le dataset de la boutique (souvent nommé d'après la boutique ou « Shopify »).
-4. L'**ID** est affiché sous le nom du dataset, ou dans l'onglet **Paramètres** (*Settings*).
-5. Copie-le : c'est la valeur de `NEXT_PUBLIC_META_PIXEL_ID`.
+- Avoir un **portefeuille business Meta** (ex-Business Manager) qui possède la page Facebook et le compte publicitaire de Rotmina.
+- Y être **administrateur**, ou au minimum avoir l'accès **Contrôle total** sur le dataset.
 
-> Si aucun dataset n'existe : **Connecter des données** (*Connect data sources*) → **Web** → donne un nom → crée-le, puis récupère l'ID.
+### Quel Pixel utiliser ?
+
+Utilise **le Pixel déjà relié à la boutique** par le canal Facebook & Instagram de Shopify. **N'en crée pas un nouveau.** Sinon, les achats du checkout seraient comptés sur un Pixel différent de celui des campagnes, des audiences et des événements du site Shopify (ViewContent, AddToCart). Le risque de doublon est traité à l'étape 11.
+
+### Méthode A : depuis Shopify (pour savoir quel Pixel est le bon)
+
+1. Admin Shopify → **Canaux de vente** → **Facebook & Instagram** → **Paramètres** (*Settings*).
+2. Section **Partage de données** (*Data sharing*) : le Pixel connecté y est affiché avec son nom et son **ID**.
+3. Note cet ID, puis vérifie-le dans Meta avec la méthode B.
+
+### Méthode B : depuis Meta Events Manager
+
+1. Ouvre <https://business.facebook.com/events_manager2>.
+2. En haut à gauche, sélectionne le **bon portefeuille business** (celui de Rotmina).
+3. Colonne de gauche → icône **Sources de données** (*Data sources*).
+4. Clique sur le dataset de la boutique. Il porte souvent le nom de la boutique, ou « Shopify ».
+5. L'**ID** est affiché sous le nom du dataset, dans le panneau de droite, et aussi dans l'onglet **Paramètres** (*Settings*).
+6. Copie-le. C'est la valeur de `NEXT_PUBLIC_META_PIXEL_ID`.
+
+> **Si aucun dataset n'existe :** dans Events Manager, clique sur **Connecter des données** (*Connect data*) → **Web** → donne-lui un nom (ex. « Rotmina ») → **Créer**. Récupère ensuite l'ID comme ci-dessus. Pense aussi à le connecter au canal Facebook & Instagram de Shopify.
+
+```env
+NEXT_PUBLIC_META_PIXEL_ID=1234567890123456
+```
 
 ---
 
 ## 3. Étape 2 : token Conversions API (`META_CAPI_ACCESS_TOKEN`) ✅ obligatoire
 
-C'est le token qui permet au serveur d'envoyer les événements. **Il est secret.**
+**C'est quoi ?** Le jeton qui autorise **le serveur** à envoyer des événements à ce dataset. 🔒 **Il est secret.** Il ne doit jamais apparaître dans le navigateur, dans Git, ni dans un message ou une capture d'écran.
 
-### Méthode recommandée : depuis Events Manager
+### Prérequis
 
-1. Events Manager → ton dataset → onglet **Paramètres** (*Settings*).
-2. Descends jusqu'à la section **API Conversions** (*Conversions API*).
-3. Sous **Configurer l'intégration directe** (*Set up direct integration*), clique sur **Générer un token d'accès** (*Generate access token*).
-4. Copie le token **immédiatement** : il ne sera plus affiché ensuite.
-5. Colle-le dans `META_CAPI_ACCESS_TOKEN` (Vercel, étape 7).
+- Être **administrateur du portefeuille business** propriétaire du dataset. Sans ce droit, le bouton de génération n'apparaît pas.
+- Si le dataset a été créé par Shopify **dans un autre portefeuille business**, génère le token depuis ce portefeuille-là. Le token doit appartenir au même business que le dataset.
 
-Meta crée automatiquement un **utilisateur système** associé à ce token. Ce token n'expire pas.
+### Méthode A (recommandée) : génération directe dans Events Manager
 
-### Méthode alternative : utilisateur système manuel
+1. <https://business.facebook.com/events_manager2> → bon portefeuille → **Sources de données** → ton dataset (le même qu'à l'étape 1).
+2. Onglet **Paramètres** (*Settings*).
+3. Descends jusqu'à la section **API Conversions** (*Conversions API*).
+4. Dans le bloc **Configurer l'intégration directe** (*Set up direct integration*), clique sur **Générer un token d'accès** (*Generate access token*).
+   - Si Meta propose un parcours guidé (« Configurer avec une intégration de partenaire » ou « Gateway »), **ne le suis pas** : on utilise l'intégration **directe**. Le code est déjà écrit.
+5. Le token s'affiche **une seule fois**. Copie-le immédiatement dans un gestionnaire de mots de passe.
+6. Il commence en général par `EAA…` et fait environ 200 caractères.
 
-À utiliser seulement si le bouton ci-dessus est absent, ou si tu veux contrôler précisément les droits.
+Meta crée automatiquement, en arrière-plan, un **utilisateur système** nommé d'après le dataset et lui attache ce token. Un token généré ainsi **n'expire pas**.
 
-1. <https://business.facebook.com/settings> → **Utilisateurs** → **Utilisateurs système** → **Ajouter**, avec le rôle **Admin**.
-2. **Attribuer des éléments** (*Assign assets*) → **Pixels / Datasets** → coche ton dataset → **Contrôle total** (*Full control*).
-3. **Générer un nouveau token** → choisis une app du business (il en faut une : crée-la sur <https://developers.facebook.com/apps> si besoin, type « Business ») → expiration : **Jamais**.
-4. Permissions à cocher : `ads_management` et `business_management`.
-5. Copie le token.
+### Méthode B : utilisateur système créé à la main
 
-### Si le token fuite
+À utiliser si le bouton de la méthode A est absent ou grisé, ou si tu veux contrôler précisément les droits.
 
-Révoque-le (Paramètres business → Utilisateurs système → le token → **Révoquer**), génère-en un nouveau, mets à jour Vercel et redéploie.
+1. **Créer une app Meta (une seule fois).** Ouvre <https://developers.facebook.com/apps> → **Créer une app** → type **Business** (ou « Autre » → « Business ») → relie-la au portefeuille business de Rotmina. L'app sert uniquement de support au token : rien à publier, rien à faire valider.
+2. **Créer l'utilisateur système.** Ouvre <https://business.facebook.com/settings> → **Utilisateurs** → **Utilisateurs système** → **Ajouter**. Nom : `rotmina-capi`. Rôle : **Admin**.
+3. **Donner l'accès au dataset.** Sur cet utilisateur → **Attribuer des éléments** (*Assign assets*) → **Ensembles de données / Pixels** → coche ton dataset → active **Contrôle total** (*Full control*, ou au minimum « Gérer le Pixel ») → **Enregistrer**.
+4. **Ajouter l'app.** Dans **Paramètres business** → **Comptes** → **Apps**, vérifie que l'app de l'étape 1 est bien présente. Sinon, ajoute-la.
+5. **Générer le token.** Sur l'utilisateur système → **Générer un nouveau token** :
+   - App : celle de l'étape 1 ;
+   - Expiration : **Jamais** (*Never*) ;
+   - Permissions : `ads_management` et `business_management` ;
+   - **Générer**, puis copie le token immédiatement.
+
+### Vérifier que le token fonctionne (2 minutes)
+
+Commence par récupérer un code de test (voir l'étape 4). Ensuite, dans un terminal, remplace les trois valeurs entre `<…>` par les tiennes :
+
+```bash
+curl -X POST "https://graph.facebook.com/v24.0/<PIXEL_ID>/events" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "access_token": "<TOKEN>",
+    "test_event_code": "<TEST_CODE>",
+    "data": [{
+      "event_name": "PageView",
+      "event_time": '"$(date +%s)"',
+      "action_source": "website",
+      "event_source_url": "https://exemple.com",
+      "user_data": { "client_user_agent": "curl-test", "client_ip_address": "203.0.113.10" }
+    }]
+  }'
+```
+
+- **Réponse `{"events_received":1,...}`** : le token et l'ID sont bons. L'événement apparaît dans l'onglet **Tester les événements**.
+- **Erreur `190` (Invalid OAuth access token)** : le token est mal copié, révoqué, ou provient d'un autre business.
+- **Erreur `100` ou « Unsupported post request »** : l'ID du Pixel est faux, ou l'utilisateur système n'a pas accès à ce dataset (revois le point 3 de la méthode B).
+- **Erreur `2500` ou « Unknown path components »** : la version de l'API est mal écrite (il faut le format `v24.0`).
+
+> Ne colle jamais ce token dans un outil en ligne ni dans une conversation. Pour ce test, utilise ton propre terminal.
+
+### Où le mettre
+
+```env
+META_CAPI_ACCESS_TOKEN=EAAxxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+- **Vercel :** à saisir dans Settings → Environment Variables (voir l'étape 7). Coche **Sensitive**.
+- **En local :** à mettre dans `.env`, qui n'est pas versionné. **Jamais** dans `.env.example`.
+- ⚠️ **Jamais** de préfixe `NEXT_PUBLIC_` : ce préfixe enverrait le token au navigateur.
+
+### Si le token fuite ou doit être changé
+
+1. <https://business.facebook.com/settings> → **Utilisateurs système** → l'utilisateur concerné → **Révoquer les tokens**.
+2. Génère un nouveau token (méthode A ou B).
+3. Mets à jour la variable dans Vercel, puis **redéploie**.
 
 ---
 
-## 4. Étape 3 : version de l'API Graph (`META_GRAPH_API_VERSION`) ➖ recommandé
+## 4. Étape 3 : version de l'API Graph (`META_GRAPH_API_VERSION`) ➖ optionnel mais fortement recommandé
 
-- Le code utilise `v21.0` par défaut. Meta retire chaque version environ **2 ans** après sa sortie : `v21.0` (sortie fin 2024) arrive donc en fin de vie.
-- Consulte la version actuelle sur <https://developers.facebook.com/docs/graph-api/changelog>, puis mets la **dernière version stable** (par exemple `v24.0`, sous la forme `vXX.0`).
-- Pense à la remonter environ une fois par an. Le format des événements CAPI change très rarement entre versions.
+**C'est quoi ?** La version de l'API Meta utilisée dans l'URL `https://graph.facebook.com/<version>/<pixel id>/events`. Ce n'est **pas une clé** : rien à générer, rien de secret.
+
+**Pourquoi la changer ?** Le code utilise `v21.0` par défaut. Meta retire chaque version environ **2 ans** après sa sortie, et `v21.0` date d'octobre 2024 : elle est **en fin de vie, voire déjà retirée**. Une version retirée provoque un refus des appels, et donc plus aucun événement serveur.
+
+**Comment choisir la bonne valeur :**
+
+1. Ouvre <https://developers.facebook.com/docs/graph-api/changelog>.
+2. Repère, en haut du tableau, la **dernière version publiée** (colonne *Version*, par exemple `v24.0`). Tu peux aussi consulter <https://developers.facebook.com/docs/graph-api/changelog/versions>, qui indique la date de retrait de chaque version (*Available until*).
+3. Mets cette valeur, au format `vXX.0` :
+
+```env
+META_GRAPH_API_VERSION=v24.0
+```
+
+4. Vérifie-la avec la commande `curl` de l'étape 2, en mettant la même version dans l'URL.
+5. **Une fois par an**, regarde la date de retrait et remonte la version si besoin. Le format des événements Conversions API ne change quasiment jamais d'une version à l'autre.
 
 ---
 
