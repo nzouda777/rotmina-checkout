@@ -293,6 +293,50 @@
       return null;
     }
 
+    // ── Meta / attribution context → checkout ─────────────────────────────────
+    // The checkout runs on another domain, where the storefront's _fbp/_fbc
+    // cookies and UTM parameters are invisible. They travel on the redirect
+    // URL; the checkout reuses them (same browser id → deduplicated, matched
+    // events). Sources, in order: Pixel cookies on this domain, the first-touch
+    // capture from snippets/rotmina-attribution.liquid, then cart attributes.
+    var TRACKING_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'landing_site', 'referrer', 'fbclid'];
+
+    function readCookie(name) {
+      try {
+        var parts = document.cookie.split('; ');
+        for (var i = 0; i < parts.length; i++) {
+          if (parts[i].indexOf(name + '=') === 0) return decodeURIComponent(parts[i].slice(name.length + 1));
+        }
+      } catch (_) {}
+      return '';
+    }
+
+    function collectTracking(cart) {
+      var out = {};
+      var stored = {};
+      try { stored = JSON.parse(localStorage.getItem('rotmina_attribution') || '{}') || {}; } catch (_) {}
+      var attrs = (cart && cart.attributes) || {};
+      for (var i = 0; i < TRACKING_KEYS.length; i++) {
+        var k = TRACKING_KEYS[i];
+        var v = stored[k] || attrs[k] || '';
+        if (v) out[k] = String(v).slice(0, k === 'landing_site' || k === 'referrer' ? 1000 : 200);
+      }
+      var fbp = readCookie('_fbp') || stored.fbp || attrs.fbp || attrs._fbp;
+      var fbc = readCookie('_fbc') || stored.fbc || attrs.fbc || attrs._fbc;
+      if (fbp) out.fbp = fbp;
+      if (fbc) out.fbc = fbc;
+      return out;
+    }
+
+    function appendTracking(url, tracking) {
+      for (var k in tracking) {
+        if (Object.prototype.hasOwnProperty.call(tracking, k) && tracking[k]) {
+          url += (url.indexOf('?') === -1 ? '?' : '&') + encodeURIComponent(k) + '=' + encodeURIComponent(tracking[k]);
+        }
+      }
+      return url;
+    }
+
     // ── Main flow ───────────────────────────────────────────────────────────
     // Themes and apps do override navigation helpers. Try each way out in turn
     // so one patched method can't strand the customer on the cart page.
@@ -335,6 +379,7 @@
       // default and converted back client-side — a round trip that rounded every
       // amount twice and left the checkout disagreeing with the storefront.
       var currency = detectCurrency();
+      var tracking = {};
 
       requestJson('/cart.js', { cache: 'no-store', credentials: 'same-origin' }, CART_TIMEOUT_MS, MAX_ATTEMPTS)
         .then(function (cart) {
@@ -344,6 +389,7 @@
             throw empty;
           }
 
+          try { tracking = collectTracking(cart); } catch (_) { tracking = {}; }
           var shopifyDiscount = detectDiscount(cart);
           console.log('[Checkout] discount detected:', shopifyDiscount);
 
@@ -372,6 +418,7 @@
           // Redirect — path is /checkout/[sessionId] (NOT /pay/)
           var redirectUrl = FRONTEND_URL + '/checkout/' + data.sessionId + '?language=' + encodeURIComponent(lang);
           if (currency) redirectUrl += '&currency=' + encodeURIComponent(currency);
+          try { redirectUrl = appendTracking(redirectUrl, tracking); } catch (_) {}
 
           // Leave the button busy through the navigation so it can't be pressed
           // again while the browser is already leaving the page.

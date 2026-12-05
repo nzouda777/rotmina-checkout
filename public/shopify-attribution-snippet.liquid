@@ -1,0 +1,46 @@
+{%- comment -%}
+  Rotmina — attribution capture (snippets/rotmina-attribution.liquid)
+
+  Render it on EVERY storefront page, in layout/theme.liquid just before </head>:
+    {% render 'rotmina-attribution' %}
+
+  It records where the visitor came from (UTM parameters, fbclid, landing page,
+  external referrer) in localStorage['rotmina_attribution']. The checkout
+  button (shopify-checkout-button.liquid) forwards it to the custom checkout,
+  which stores it on the payment session, the Meta events and the Shopify
+  order's note_attributes. See docs/META_TRACKING.md.
+
+  Rules: a visit that carries campaign parameters (utm_* or fbclid) replaces
+  the stored attribution (last paid/campaign touch); a plain visit only fills
+  an empty slot. Entries expire after 30 days. No personal data is stored.
+{%- endcomment -%}
+<script>
+  (function () {
+    try {
+      var KEY = 'rotmina_attribution';
+      var TTL_MS = 30 * 24 * 60 * 60 * 1000;
+      var CAMPAIGN_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'fbclid'];
+
+      var params = new URLSearchParams(window.location.search);
+      var stored = null;
+      try { stored = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { stored = null; }
+      if (stored && (!stored.ts || Date.now() - stored.ts > TTL_MS)) stored = null;
+
+      var hasCampaign = false;
+      var fresh = {};
+      for (var i = 0; i < CAMPAIGN_KEYS.length; i++) {
+        var v = params.get(CAMPAIGN_KEYS[i]);
+        if (v) { fresh[CAMPAIGN_KEYS[i]] = v.slice(0, 500); hasCampaign = true; }
+      }
+
+      if (!hasCampaign && stored) return;
+
+      var ref = document.referrer || '';
+      var external = ref && ref.indexOf(window.location.host) === -1;
+      fresh.landing_site = (window.location.pathname + window.location.search).slice(0, 1000);
+      if (external) fresh.referrer = ref.slice(0, 1000);
+      fresh.ts = Date.now();
+      localStorage.setItem(KEY, JSON.stringify(fresh));
+    } catch (_) {}
+  })();
+</script>

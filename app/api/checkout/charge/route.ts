@@ -10,6 +10,7 @@ import { issueSessionReceipt, paidReceiptAmount } from '@/lib/morning-receipts'
 import { buildLocalizedReceiptItems } from '@/lib/product-titles'
 import { isPayableCurrency, tranzilaCurrencyCode, tranzilaChargeCurrency, getExchangeRate, withCurrencyParam } from '@/lib/currency'
 import type { PaymentSession, CustomerInfo, GiftCardInfo } from '@/lib/types'
+import { recordClientContext, trackPurchaseForSession } from '@/lib/meta-capi/events'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -228,6 +229,14 @@ export async function POST(request: NextRequest) {
     }
 
     console.log(`[CHARGE][${logId}] Session status: ${session.status}`)
+
+    // Customer IP / user agent for the Meta Purchase event, which is sent later
+    // from a server-to-server callback where the browser's headers are gone.
+    // Swallows its own errors and is capped at 1.5 s, so it cannot hold up the payment.
+    await Promise.race([
+      recordClientContext(sessionId, request.headers),
+      new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+    ])
 
     // Language the receipt/confirmation email should be sent in: the client
     // (current checkout UI language) is the freshest source; fall back to
@@ -488,6 +497,9 @@ export async function POST(request: NextRequest) {
           } as any,
         })
         .eq('id', sessionId)
+
+      // Meta Purchase (CAPI) — once per session, guarded by the event ledger.
+      after(() => trackPurchaseForSession(sessionId, `[CHARGE][${logId}]`))
 
       return NextResponse.json({
         success: true,

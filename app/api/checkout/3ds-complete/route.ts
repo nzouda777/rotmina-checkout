@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createTranzilaClient, TranzilaClient } from '@/lib/tranzila'
 import { createShopifyOrder } from '@/lib/shopify'
@@ -10,6 +10,7 @@ import { issueSessionReceipt, paidReceiptAmount } from '@/lib/morning-receipts'
 import { buildLocalizedReceiptItems } from '@/lib/product-titles'
 import { withCurrencyParam } from '@/lib/currency'
 import type { PaymentSession, CustomerInfo, GiftCardInfo } from '@/lib/types'
+import { trackPurchaseForSession } from '@/lib/meta-capi/events'
 
 /**
  * Manual 3DS complete endpoint — called by the frontend after the 3DS challenge
@@ -255,6 +256,9 @@ export async function POST(request: NextRequest) {
           error_message: null,
         })
         .eq('id', sessionId)
+
+      // Meta Purchase (CAPI) — payment confirmed server-to-server by complete3DS.
+      after(() => trackPurchaseForSession(sessionId, '[3DS-COMPLETE]'))
 
       return NextResponse.json({
         success: true,

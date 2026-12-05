@@ -6,10 +6,13 @@ import Image from 'next/image'
 import { X, Gift, Copy, Check } from 'lucide-react'
 import { useLanguage } from '@/lib/language-context'
 import { storeUrl } from '@/lib/store-url'
+import { usePurchaseTracking } from '@/components/meta/use-meta-checkout-events'
 
 function SuccessModal() {
   const searchParams = useSearchParams()
   const { t, lang, dir, currency } = useLanguage()
+  // Browser-side Meta Purchase, deduplicated with the server event (same event_id).
+  usePurchaseTracking(searchParams.get('session'))
   const giftCardsParam = searchParams.get('gift_cards')
   const usedGcCode = searchParams.get('used_gc')
   const gcRemaining = searchParams.get('gc_remaining')

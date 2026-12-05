@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createTranzilaClient, TranzilaClient } from '@/lib/tranzila'
 import { createShopifyOrder } from '@/lib/shopify'
@@ -9,6 +9,7 @@ import { recordSessionDiscountUsage } from '@/lib/coupons'
 import { buildLocalizedReceiptItems } from '@/lib/product-titles'
 import { withCurrencyParam } from '@/lib/currency'
 import type { PaymentSession, CustomerInfo, GiftCardInfo } from '@/lib/types'
+import { trackPurchaseForSession } from '@/lib/meta-capi/events'
 
 // Tranzila peut appeler en GET ou POST selon la config
 export async function GET(request: NextRequest) {
@@ -228,6 +229,9 @@ async function handleCallback(request: NextRequest) {
           error_message: null,
         })
         .eq('id', actualSessionId)
+
+      // Meta Purchase (CAPI) — payment confirmed server-to-server by complete3DS.
+      after(() => trackPurchaseForSession(actualSessionId, '[3DS-CALLBACK]'))
 
       // Redirect to Shopify native success page
       return redirectToShopify(session, shopifyOrderId, shopifyOrderUrl)

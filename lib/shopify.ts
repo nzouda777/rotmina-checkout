@@ -2,6 +2,7 @@ import { ShopifyOrderCreateData } from './types'
 import { separateGiftCardItems } from './gift-card-utils'
 import { toE164, COUNTRY_DEFAULT_DIAL } from './phone'
 import { getStateName } from './states'
+import { buildShopifyNoteAttributes, purchaseEventIdForSession, type StoredTrackingContext } from './tracking/context'
 
 // ISO 3166-1 alpha-2 codes for the checkout's shipping-country dropdown.
 // Sending country_code (not just the free-text country name) is what lets
@@ -18,7 +19,8 @@ const COUNTRY_ISO_CODES: Record<string, string> = {
 }
 
 const SHOPIFY_STORE_DOMAIN = process.env.SHOPIFY_STORE_DOMAIN
-const SHOPIFY_ACCESS_TOKEN = process.env.SHOPIFY_ACCESS_TOKEN
+// SHOPIFY_ADMIN_API_TOKEN is the documented name; SHOPIFY_ACCESS_TOKEN is kept for existing deployments.
+const SHOPIFY_ACCESS_TOKEN = process.env.SHOPIFY_ADMIN_API_TOKEN || process.env.SHOPIFY_ACCESS_TOKEN
 const SHOPIFY_API_VERSION = process.env.SHOPIFY_API_VERSION || '2024-04'
 
 /**
@@ -183,9 +185,18 @@ export async function createShopifyOrder({ session, customer, transactionId, gif
         },
       ]
 
+  // Attribution for the order (UTM, fbp/fbc, landing page, Meta event ids):
+  // visible on the order in Shopify admin and returned by the API/webhooks.
+  const tracking = (session as { tracking?: StoredTrackingContext | null }).tracking ?? null
+  const noteAttributes = buildShopifyNoteAttributes(tracking, session.id, purchaseEventIdForSession(session.id))
+
   const orderData = {
     order: {
       inventory_behaviour: 'bypass',
+      // Identifies orders from this checkout (filters, reports, and the
+      // Facebook & Instagram channel check described in docs/META_TRACKING.md).
+      source_name: 'custom-checkout',
+      note_attributes: noteAttributes,
       line_items: lineItems,
       billing_address: shippingAddress,
       // Omit shipping_address for digital-only orders to prevent HFD from
@@ -236,6 +247,20 @@ export async function createShopifyOrder({ session, customer, transactionId, gif
     })
 
   let response = await postOrder(orderData)
+
+  // Never lose an order (the customer is already charged) over the custom
+  // source_name: if Shopify rejects it, retry once without it.
+  if (response.status === 422) {
+    const sourceErrorText = await response.text()
+    if (/source_name/i.test(sourceErrorText)) {
+      console.warn(`[SHOPIFY] Order rejected because of source_name (${sourceErrorText}) — retrying without it`)
+      const { source_name: _omitSource, ...orderWithoutSource } = orderData.order
+      orderData.order = orderWithoutSource as typeof orderData.order
+      response = await postOrder(orderData)
+    } else {
+      response = new Response(sourceErrorText, { status: 422, statusText: 'Unprocessable Entity' })
+    }
+  }
 
   // Last line of defense: if Shopify still rejects the phone, retry once with
   // all phone fields stripped. Losing the phone on the address is acceptable;

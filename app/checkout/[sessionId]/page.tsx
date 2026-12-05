@@ -12,6 +12,7 @@ import type { PaymentSession, CustomerInfo, AppliedCoupon } from '@/lib/types'
 import { useLanguage } from '@/lib/language-context'
 import { storeUrl } from '@/lib/store-url'
 import { isPayableCurrency } from '@/lib/currency'
+import { useInitiateCheckoutTracking } from '@/components/meta/use-meta-checkout-events'
 
 // console.log('CheckoutPage module loaded');
 
@@ -51,6 +52,10 @@ export default function CheckoutPage() {
     phone: '',
     nationalId: '',
   })
+
+  // Meta InitiateCheckout (Pixel + CAPI, deduplicated) — once per session,
+  // as soon as the session is loaded and still open.
+  useInitiateCheckoutTracking(sessionId, !!session && session.status !== 'paid')
 
   // Gift card state
   const [appliedGiftCard, setAppliedGiftCard] = useState<AppliedGiftCard | null>(null)

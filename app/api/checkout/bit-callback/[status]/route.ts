@@ -10,6 +10,7 @@ import { buildLocalizedReceiptItems } from '@/lib/product-titles'
 import { withCurrencyParam } from '@/lib/currency'
 import { gatewayMessage } from '@/lib/tranzila-response'
 import type { PaymentSession, CustomerInfo, GiftCardInfo } from '@/lib/types'
+import { trackPurchaseForSession } from '@/lib/meta-capi/events'
 
 export async function GET(
   request: NextRequest,
@@ -375,8 +376,10 @@ async function processSuccess(
     console.error(`[BIT-CALLBACK][${logId}] DB update failed:`, updateErr)
   } else {
     console.log(`[BIT-CALLBACK][${logId}] ✅ Session ${actualSessionId} → paid`)
+    // Meta Purchase (CAPI) — once per session, guarded by the event ledger.
+    after(() => trackPurchaseForSession(actualSessionId, `[BIT-CALLBACK][${logId}]`))
   }
-  
+
   return shopifyOrderId
 }
 

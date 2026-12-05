@@ -11,6 +11,7 @@ import { withCurrencyParam } from '@/lib/currency'
 import type { PaymentSession, CustomerInfo } from '@/lib/types'
 import { tranzilaCodeMessage } from '@/lib/tranzila-codes'
 import { gatewayMessage } from '@/lib/tranzila-response'
+import { trackPurchaseForSession } from '@/lib/meta-capi/events'
 
 
 // Callback from Tranzila after payment (hosted fields success_url / fail_url)
@@ -258,6 +259,9 @@ export async function POST(request: NextRequest) {
     }
 
     console.log(`[CALLBACK][${logId}] Session updated to: ${isSuccess ? 'paid' : 'failed'} | order_id: ${shopifyOrderId ?? 'none'}`)
+
+    // Meta Purchase (CAPI) — once per session, guarded by the event ledger.
+    if (isSuccess) after(() => trackPurchaseForSession(actualSessionId, `[CALLBACK][${logId}]`))
 
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin
     const redirectUrl = isSuccess
