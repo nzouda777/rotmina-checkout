@@ -1561,6 +1561,7 @@ export function PaymentForm({
                         </label>
                         <div
                           id="expiry"
+                          placeholder="__/__
                           className="h-11 rounded-none border-0 border-b border-black bg-transparent focus-within:shadow-[0_1px_0_0_#000] transition-shadow w-full relative overflow-hidden"
                           style={{ minHeight: '44px' }}
                         />
