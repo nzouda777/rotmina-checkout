@@ -272,6 +272,10 @@ export function PaymentForm({
               'background': 'transparent',
               'border': 'none',
               'outline': 'none',
+              // Hebrew: right-aligned; English: left-aligned. Digits stay LTR
+              // so card number groups are never reordered by the bidi algorithm.
+              'text-align': dir === 'rtl' ? 'right' : 'left',
+              'direction': 'ltr',
             },
           },
           fields: {
@@ -295,7 +299,7 @@ export function PaymentForm({
         console.error('[TZ] Hosted fields init error:', err)
       }
     }, 0)
-  }, [chargeAmount])
+  }, [chargeAmount, dir])
 
   useEffect(() => {
     initTranzila()
