@@ -18,6 +18,11 @@ const COUNTRY_ISO_CODES: Record<string, string> = {
   Switzerland: 'CH',
 }
 
+export function isIsraelCountry(country: string | undefined | null): boolean {
+  const c = (country || '').trim().toLowerCase()
+  return c === 'israel' || c === 'il' || c === 'ישראל'
+}
+
 const SHOPIFY_STORE_DOMAIN = process.env.SHOPIFY_STORE_DOMAIN
 // SHOPIFY_ADMIN_API_TOKEN is the documented name; SHOPIFY_ACCESS_TOKEN is kept for existing deployments.
 const SHOPIFY_ACCESS_TOKEN = process.env.SHOPIFY_ADMIN_API_TOKEN || process.env.SHOPIFY_ACCESS_TOKEN
@@ -160,27 +165,28 @@ export async function createShopifyOrder({ session, customer, transactionId, gif
     ...(normalizedPhone ? { phone: normalizedPhone } : {}),
   }
 
+  // Carrier: HFD for Israel, Shipping2go for all other countries
+  const isIsrael = isIsraelCountry(customer.country)
+  const carrier = isIsrael ? 'HFD' : 'Shipping2go'
+
   // Build order tags — gift card-only orders get a "No Shipping" tag so HFD
-  // fulfillment can be configured to skip them automatically.
+  // fulfillment can be configured to skip them automatically. Physical orders
+  // are tagged with their carrier (HFD for Israel, Shipping2go elsewhere) so
+  // each carrier's integration / filter only picks up its own orders.
   let orderTags = 'Custom Checkout, Tranzila'
   if (isGiftCardOnly) {
     orderTags += ', Digital Product, Gift Card, No Shipping'
-  } else if (giftCard) {
-    orderTags += ', Gift Card Used'
+  } else {
+    orderTags += `, ${carrier}`
+    if (giftCard) orderTags += ', Gift Card Used'
   }
-
-  // Carrier: HFD for Israel, Shipping2go for all other countries
-  const isIsrael =
-    customer.country === 'Israel' ||
-    customer.country === 'IL' ||
-    customer.country?.toLowerCase() === 'israel'
 
   const shippingLines = isGiftCardOnly
     ? []
     : [
         {
-          title: isIsrael ? 'HFD' : 'Shipping2go',
-          code: isIsrael ? 'HFD' : 'Shipping2go',
+          title: carrier,
+          code: carrier,
           price: String(session.cart.shipping ?? 0),
         },
       ]
