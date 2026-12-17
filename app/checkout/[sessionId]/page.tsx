@@ -54,8 +54,14 @@ export default function CheckoutPage() {
   })
 
   // Meta InitiateCheckout (Pixel + CAPI, deduplicated) — once per session,
-  // as soon as the session is loaded and still open.
-  useInitiateCheckoutTracking(sessionId, !!session && session.status !== 'paid')
+  // after the customer submits the information step, so the event carries
+  // their email, phone and address (Event Match Quality).
+  const [customerSubmitted, setCustomerSubmitted] = useState(false)
+  useInitiateCheckoutTracking(
+    sessionId,
+    customerSubmitted && !!session && session.status !== 'paid',
+    customerInfo,
+  )
 
   // Gift card state
   const [appliedGiftCard, setAppliedGiftCard] = useState<AppliedGiftCard | null>(null)
@@ -269,6 +275,8 @@ export default function CheckoutPage() {
       }
     }
 
+    // After the tax PATCH, so the InitiateCheckout value includes it.
+    setCustomerSubmitted(true)
     setStep('payment')
   }
 

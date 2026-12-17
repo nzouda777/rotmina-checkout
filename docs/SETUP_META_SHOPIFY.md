@@ -295,11 +295,12 @@ Sans cette étape, le checkout ne reçoit ni les UTM ni l'identifiant Meta du vi
 
 `META_TEST_EVENT_CODE` doit être rempli et l'app redéployée.
 
-1. **Tests unitaires** (en local) : `npm test`. Les 50 tests doivent passer.
+1. **Tests unitaires** (en local) : `npm test`. Les 54 tests doivent passer.
 2. Events Manager → dataset → **Tester les événements**. Pour voir aussi les événements **navigateur**, saisis l'URL de la boutique dans le champ prévu et ouvre-la depuis cet écran. L'extension Chrome **Meta Pixel Helper** permet aussi de les voir.
-3. Sur la boutique, ajoute un produit au panier, puis clique sur le bouton de paiement :
-   - **InitiateCheckout** doit apparaître en **Navigateur** et en **Serveur**, avec le **même Event ID**, puis être indiqué comme dédupliqué.
-   - Rafraîchir la page du checkout ne doit **pas** créer de nouvel InitiateCheckout.
+3. Sur la boutique, ajoute un produit au panier, clique sur le bouton de paiement, puis remplis et valide l'étape « informations » (email, téléphone, adresse) :
+   - **InitiateCheckout** n'est envoyé qu'à ce moment-là (pas à l'ouverture de la page). Il doit apparaître en **Navigateur** et en **Serveur**, avec le **même Event ID**, puis être indiqué comme dédupliqué.
+   - Dans le détail de l'événement **Serveur**, les paramètres client doivent inclure email, téléphone, prénom, nom, ville, code postal, pays, et `fbc` si l'URL contenait `fbclid`.
+   - Revenir aux informations et les revalider, ou rafraîchir la page, ne doit **pas** créer de nouvel InitiateCheckout.
 4. Fais un paiement test :
    - **Purchase** doit arriver en **Serveur**, puis en **Navigateur** sur la page de succès, avec le même Event ID `purchase_<id de session>`.
 5. Dans l'admin Shopify, ouvre la commande. Elle doit être **unique**, avec la source `custom-checkout` et, dans *Détails supplémentaires*, `checkout_session_id`, `meta_purchase_event_id`, `utm_*`, `fbp`, `fbc`, `landing_site`.

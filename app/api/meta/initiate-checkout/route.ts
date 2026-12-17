@@ -1,17 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { trackingContextSchema, type StoredTrackingContext } from '@/lib/tracking/context'
+import { parseCheckoutContact, trackingContextSchema, type StoredTrackingContext } from '@/lib/tracking/context'
 import { createTrackingDbClient } from '@/lib/meta-capi/supabase-ledger'
 import { getClientIp, getUserAgent, loadTrackedSession, saveTrackingContext, trackInitiateCheckout } from '@/lib/meta-capi/events'
 import { rateLimit } from '@/lib/meta-capi/rate-limit'
 import { logMeta } from '@/lib/meta-capi/send'
 
-// The browser only sends identifiers (session id, fbp/fbc, UTMs). Value,
+// The browser only sends identifiers (session id, fbp/fbc, UTMs) and the
+// contact details the customer just typed (for Event Match Quality). Value,
 // currency and items are read from the session row, so this route cannot be
 // used to push arbitrary conversions to Meta.
 const bodySchema = z.object({
   sessionId: z.string().uuid(),
   context: trackingContextSchema.default({}),
+  // Parsed separately: a malformed contact field must not cost the event.
+  customer: z.unknown().optional(),
 })
 
 export async function POST(request: NextRequest) {
@@ -44,6 +47,14 @@ export async function POST(request: NextRequest) {
     }
     const saved = await saveTrackingContext(db, session.id, update, session.tracking ?? null)
     session.tracking = saved ?? { ...(session.tracking ?? {}), ...update }
+
+    // Contact details from the information step: used for this event's
+    // user_data only (hashed before sending), never written to the session —
+    // the charge route stores the authoritative customer.
+    const typed = parseCheckoutContact(parsed.customer)
+    if (Object.keys(typed).length > 0) {
+      session.customer = { ...(session.customer ?? {}), ...typed } as typeof session.customer
+    }
 
     const origin = (process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin).replace(/\/$/, '')
     const outcome = await trackInitiateCheckout({

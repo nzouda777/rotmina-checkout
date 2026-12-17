@@ -25,11 +25,13 @@ bouton "Pay" (shopify-checkout-button.liquid)
                                       2. charge fbevents.js (next/script afterInteractive),
                                          fbq('init'), 1 PageView par pathname
                                                      │
-                     useInitiateCheckoutTracking ────┤ POST /api/meta/initiate-checkout {sessionId, context}
+   (étape « informations » validée)
+                     useInitiateCheckoutTracking ────┤ POST /api/meta/initiate-checkout {sessionId, context, customer}
                                                      │   ├ valide (zod), rate-limit
                                                      │   ├ enregistre context + IP + UA → payment_sessions.tracking
                                                      │   ├ ledger: claim "initiate_checkout:<id>" (UUID unique)
-                                                     │   ├ CAPI InitiateCheckout (valeurs lues en base)
+                                                     │   ├ CAPI InitiateCheckout (valeurs lues en base ; email, tél.,
+                                                     │   │   nom, adresse saisis = user_data hashé, non stockés)
                                                      │   └ renvoie {eventId, customData}
                                                      └ fbq('track','InitiateCheckout', customData, {eventID})
 
@@ -60,7 +62,7 @@ bouton "Pay" (shopify-checkout-button.liquid)
 | `lib/tracking/context.ts` | Contexte d'attribution (schéma zod, génération fbp/fbc, `note_attributes`). Isomorphe. |
 | `lib/tracking/browser.ts` | Cookies first-party, file d'attente `fbq`, garde anti-doublon par onglet. |
 | `components/meta/meta-pixel.tsx` | Pixel navigateur. |
-| `components/meta/use-meta-checkout-events.ts` | Hooks InitiateCheckout (page checkout) et Purchase (page succès). |
+| `components/meta/use-meta-checkout-events.ts` | Hooks InitiateCheckout (après validation de l'étape « informations ») et Purchase (page succès). |
 | `app/api/meta/initiate-checkout/route.ts` | Route InitiateCheckout (navigateur → serveur → CAPI). |
 | `app/api/meta/purchase/route.ts` | Données du Purchase navigateur (lecture seule, sessions payées uniquement). |
 | `scripts/013_meta_tracking.sql` | Colonne `payment_sessions.tracking` + table `meta_capi_events`. |
@@ -70,7 +72,7 @@ bouton "Pay" (shopify-checkout-button.liquid)
 ### Choix importants
 
 - **`event_id` du Purchase = `purchase_<sessionId>`** (et non l'ID de commande Shopify). L'ID de session est connu du navigateur comme du serveur, il est stable, et il existe même si la création de la commande Shopify échoue après un paiement réussi (le Purchase doit quand même partir). L'ID de session est écrit dans les `note_attributes` de la commande (`checkout_session_id`, `meta_purchase_event_id`), et `custom_data.order_id` = l'ID de session.
-- **InitiateCheckout** : UUID généré par le serveur une seule fois par session (ligne `initiate_checkout:<id>` du ledger), renvoyé au navigateur pour `eventID`. Refresh / re-render : garde `sessionStorage` + ref côté client, ledger côté serveur.
+- **InitiateCheckout** : envoyé quand le client valide l'étape « informations » (pas à l'ouverture de la page), pour porter email / téléphone / adresse et améliorer l'Event Match Quality. Un visiteur qui part avant de remplir le formulaire n'est pas compté. UUID généré par le serveur une seule fois par session (ligne `initiate_checkout:<id>` du ledger), renvoyé au navigateur pour `eventID`. Refresh / re-render : garde `sessionStorage` + ref côté client, ledger côté serveur.
 - **Aucune valeur métier ne vient du navigateur** : montant, devise, produits sont relus dans `payment_sessions`. Les routes n'acceptent que l'ID de session et des identifiants validés par regex (fbp/fbc), des UTM bornés en longueur, un `external_id` UUID.
 - **Valeur du Purchase** = total de la commande moins le coupon du checkout (même calcul que le reçu Morning, `paidReceiptAmount`). La carte cadeau utilisée est un moyen de paiement et reste incluse.
 - **`content_ids`** = ID de variante Shopify (comme le catalogue du canal Facebook & Instagram).
@@ -156,7 +158,7 @@ Events Manager → dataset → *Overview* → Purchase / InitiateCheckout → **
 
 | Événement | Paramètres |
 | --- | --- |
-| InitiateCheckout | fbp, fbc, IP, user-agent, external_id ; email / nom si déjà connus (client Shopify connecté) |
+| InitiateCheckout | em, ph, fn, ln, ct, st, zp, country (saisis à l'étape « informations », hashés) + external_id, fbp, fbc, IP, user-agent |
 | Purchase | em, ph, fn, ln, ct, st, zp, country, external_id (hashés) + fbp, fbc, IP, user-agent |
 
 Un fbc absent est normal pour le trafic qui ne vient pas d'une publicité Meta.

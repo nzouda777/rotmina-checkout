@@ -31,6 +31,36 @@ export const trackingContextSchema = z.object({
 
 export type BrowserTrackingContext = z.infer<typeof trackingContextSchema>
 
+// Contact details typed on the checkout's information step, sent with
+// InitiateCheckout so Meta can match the event (Event Match Quality).
+const contactText = (max: number) => z.string().trim().min(1).max(max)
+const checkoutContactSchema = z.object({
+  email: z.string().trim().max(254).email(),
+  phone: contactText(40),
+  firstName: contactText(100),
+  lastName: contactText(100),
+  city: contactText(100),
+  postalCode: contactText(20),
+  country: contactText(60),
+  province: contactText(10),
+})
+
+export type CheckoutContact = Partial<z.infer<typeof checkoutContactSchema>>
+
+/**
+ * Keeps only the valid, non-empty contact fields of an untrusted object.
+ * Field by field, so one malformed value never costs the whole event.
+ */
+export function parseCheckoutContact(raw: unknown): CheckoutContact {
+  if (!raw || typeof raw !== 'object') return {}
+  const out: Record<string, string> = {}
+  for (const [key, field] of Object.entries(checkoutContactSchema.shape)) {
+    const result = field.safeParse((raw as Record<string, unknown>)[key])
+    if (result.success) out[key] = result.data
+  }
+  return out as CheckoutContact
+}
+
 /** What is stored on payment_sessions.tracking (browser context + server-side capture). */
 export interface StoredTrackingContext extends BrowserTrackingContext {
   /** Captured server-side from x-forwarded-for, never sent by the browser. */

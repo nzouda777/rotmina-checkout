@@ -9,16 +9,38 @@ interface TrackingResponse {
   skipped?: boolean
 }
 
+/** Contact details sent with InitiateCheckout to raise Event Match Quality. */
+export interface InitiateCheckoutCustomer {
+  email?: string
+  phone?: string
+  firstName?: string
+  lastName?: string
+  city?: string
+  postalCode?: string
+  country?: string
+  province?: string
+}
+
 /**
  * InitiateCheckout, once per checkout session.
+ *
+ * Fired once the customer has submitted the information step (enabled turns
+ * true), so the event carries email, phone, name and address — not only the
+ * anonymous identifiers (fbp/fbc, IP, user agent).
  *
  * The server owns the event_id (a UUID stored in the idempotency ledger): it
  * sends the CAPI event and returns the id, which the browser reuses for
  * fbq(..., { eventID }) so Meta deduplicates the pair. A sessionStorage flag
  * and a ref keep refreshes and re-renders from firing it again.
  */
-export function useInitiateCheckoutTracking(sessionId: string | undefined, enabled: boolean): void {
+export function useInitiateCheckoutTracking(
+  sessionId: string | undefined,
+  enabled: boolean,
+  customer?: InitiateCheckoutCustomer,
+): void {
   const started = useRef(false)
+  const customerRef = useRef(customer)
+  customerRef.current = customer
 
   useEffect(() => {
     if (!sessionId || !enabled || started.current) return
@@ -27,10 +49,23 @@ export function useInitiateCheckoutTracking(sessionId: string | undefined, enabl
     if (!oncePerTab(flag)) return
 
     const context = ensureTrackingContext()
+    const c = customerRef.current
+    const customer = c
+      ? {
+          email: c.email || undefined,
+          phone: c.phone || undefined,
+          firstName: c.firstName || undefined,
+          lastName: c.lastName || undefined,
+          city: c.city || undefined,
+          postalCode: c.postalCode || undefined,
+          country: c.country || undefined,
+          province: c.province || undefined,
+        }
+      : undefined
     fetch('/api/meta/initiate-checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId, context }),
+      body: JSON.stringify({ sessionId, context, customer }),
       keepalive: true,
     })
       .then((res) => (res.ok ? (res.json() as Promise<TrackingResponse>) : Promise.reject(new Error(`HTTP ${res.status}`))))
@@ -39,7 +74,8 @@ export function useInitiateCheckoutTracking(sessionId: string | undefined, enabl
         pixelCall('track', 'InitiateCheckout', data.customData, { eventID: data.eventId })
       })
       .catch(() => {
-        // Let a later load try again; tracking never surfaces to the customer.
+        // Let a later attempt try again; tracking never surfaces to the customer.
+        started.current = false
         releaseOncePerTab(flag)
       })
   }, [sessionId, enabled])
