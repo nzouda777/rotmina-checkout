@@ -83,5 +83,7 @@ export interface SendMetaEventResult {
   eventsReceived?: number
   /** Names (never values) of the user_data fields sent, e.g. ['em', 'ph', 'fbp']. */
   userDataKeys?: string[]
+  /** Sent with a Test Events code. */
+  testMode?: boolean
   error?: string
 }

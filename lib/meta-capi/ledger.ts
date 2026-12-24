@@ -34,6 +34,8 @@ export interface CompleteInput {
   attempts: number
   fbtraceId?: string
   error?: string
+  userDataKeys?: string[]
+  testMode?: boolean
 }
 
 export interface EventLedger {
@@ -158,6 +160,8 @@ export async function sendMetaEventOnce(input: SendOnceInput): Promise<SendOnceR
         ok: result.ok,
         attempts: result.attempts,
         fbtraceId: result.fbtraceId,
+        userDataKeys: result.userDataKeys,
+        testMode: result.testMode,
         error: result.ok ? undefined : (result.skipped ? 'not_configured' : result.error),
       })
     } catch (err) {

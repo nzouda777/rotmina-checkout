@@ -12,7 +12,7 @@ import type { PaymentSession, CustomerInfo, AppliedCoupon } from '@/lib/types'
 import { useLanguage } from '@/lib/language-context'
 import { storeUrl } from '@/lib/store-url'
 import { isPayableCurrency } from '@/lib/currency'
-import { useInitiateCheckoutTracking } from '@/components/meta/use-meta-checkout-events'
+import { useAttributionCapture, useInitiateCheckoutTracking } from '@/components/meta/use-meta-checkout-events'
 
 // console.log('CheckoutPage module loaded');
 
@@ -57,6 +57,7 @@ export default function CheckoutPage() {
   // after the customer submits the information step, so the event carries
   // their email, phone and address (Event Match Quality).
   const [customerSubmitted, setCustomerSubmitted] = useState(false)
+  useAttributionCapture(sessionId, !!session && session.status !== 'paid')
   useInitiateCheckoutTracking(
     sessionId,
     customerSubmitted && !!session && session.status !== 'paid',

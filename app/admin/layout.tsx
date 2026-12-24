@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   LayoutDashboard, ShoppingBag, Gift, LogOut,
-  Menu, X, Eye, EyeOff, Loader2, ChevronRight, Ticket, Globe, Truck, ReceiptText, SlidersHorizontal, Users, FileText,
+  Menu, X, Eye, EyeOff, Loader2, ChevronRight, Ticket, Globe, Truck, ReceiptText, SlidersHorizontal, Users, FileText, Megaphone,
 } from 'lucide-react'
 import { AdminProvider, useAdmin } from '@/lib/admin-context'
 import { AdminLanguageProvider, useAdminLanguage } from '@/lib/admin-language-context'
@@ -93,6 +93,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
     { href: '/admin/dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
     { href: '/admin/orders',    label: t('nav.orders'),    icon: ShoppingBag },
     { href: '/admin/invoices',  label: t('nav.invoices'),  icon: FileText },
+    { href: '/admin/marketing', label: t('nav.marketing'), icon: Megaphone },
     { href: '/admin/customers', label: t('nav.customers'), icon: Users },
     { href: '/admin/gift-cards',label: t('nav.giftCards'), icon: Gift },
     { href: '/admin/coupons',   label: t('nav.coupons'),   icon: Ticket },
@@ -223,7 +224,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Main content — always offset by the left sidebar */}
-      <div className="flex-1 lg:pl-64 flex flex-col min-h-screen">
+      <div className="flex-1 min-w-0 lg:pl-64 flex flex-col min-h-screen">
         {/* Mobile header */}
         <div className="lg:hidden flex items-center h-14 px-4 bg-white border-b border-gray-200 gap-3 sticky top-0 z-20">
           <button

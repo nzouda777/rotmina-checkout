@@ -21,6 +21,23 @@ export interface InitiateCheckoutCustomer {
   province?: string
 }
 
+/** Stores the visitor's source on the session when the checkout opens. Sends no Meta event. */
+export function useAttributionCapture(sessionId: string | undefined, enabled: boolean): void {
+  useEffect(() => {
+    if (!sessionId || !enabled) return
+    const flag = `rotmina_attr_${sessionId}`
+    if (!oncePerTab(flag)) return
+    fetch('/api/checkout/attribution', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId, context: ensureTrackingContext() }),
+      keepalive: true,
+    })
+      .then((res) => { if (!res.ok) releaseOncePerTab(flag) })
+      .catch(() => releaseOncePerTab(flag))
+  }, [sessionId, enabled])
+}
+
 /**
  * InitiateCheckout, once per checkout session.
  *

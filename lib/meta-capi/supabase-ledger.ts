@@ -77,5 +77,15 @@ export class SupabaseLedger implements EventLedger {
       })
       .eq('dedupe_key', dedupeKey)
     if (error) logMeta('error', 'ledger complete failed', { dedupe_key: dedupeKey, error: error.message })
+
+    // Separate update: before migration 014 these columns do not exist, and
+    // that must not prevent the status above from being recorded.
+    if (result.userDataKeys) {
+      const { error: detailError } = await this.db
+        .from(TABLE)
+        .update({ user_data_keys: result.userDataKeys, test_mode: result.testMode ?? false })
+        .eq('dedupe_key', dedupeKey)
+      if (detailError) logMeta('warn', 'event details not saved (is migration 014 applied?)', { dedupe_key: dedupeKey, error: detailError.message })
+    }
   }
 }

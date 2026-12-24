@@ -188,7 +188,7 @@ export async function sendMetaEvent(input: SendMetaEventInput, options: SendOpti
           user_data_keys: userDataKeys,
           test_mode: Boolean(config.testEventCode),
         })
-        return { ok: true, status: res.status, attempts: attempt, fbtraceId: lastTrace, eventsReceived: parsed.events_received, userDataKeys }
+        return { ok: true, status: res.status, attempts: attempt, fbtraceId: lastTrace, eventsReceived: parsed.events_received, userDataKeys, testMode: Boolean(config.testEventCode) }
       }
 
       // Graph API error messages describe the request, never echo user data.
