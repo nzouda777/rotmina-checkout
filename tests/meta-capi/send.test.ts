@@ -43,6 +43,7 @@ describe('sendMetaEvent', () => {
     const res = await sendMetaEvent(input, { config, fetchImpl, sleep: noSleep })
 
     expect(res).toMatchObject({ ok: true, attempts: 1, fbtraceId: 'TRACE1', eventsReceived: 1 })
+    expect(res.userDataKeys).toEqual(['em', 'fn', 'client_ip_address'])
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe('https://graph.facebook.com/v21.0/1234567890/events')
     expect(url).not.toContain('SECRET_TOKEN')

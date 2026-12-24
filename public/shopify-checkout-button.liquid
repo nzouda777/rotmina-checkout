@@ -319,7 +319,10 @@
       for (var i = 0; i < TRACKING_KEYS.length; i++) {
         var k = TRACKING_KEYS[i];
         var v = stored[k] || attrs[k] || '';
-        if (v) out[k] = String(v).slice(0, k === 'landing_site' || k === 'referrer' ? 1000 : 200);
+        // fbclid must stay whole: a truncated click id can no longer be matched
+        // to the ad click. 500 is what the snippet stores and the checkout accepts.
+        var max = k === 'landing_site' || k === 'referrer' ? 1000 : k === 'fbclid' ? 500 : 200;
+        if (v) out[k] = String(v).slice(0, max);
       }
       var fbp = readCookie('_fbp') || stored.fbp || attrs.fbp || attrs._fbp;
       var fbc = readCookie('_fbc') || stored.fbc || attrs.fbc || attrs._fbc;

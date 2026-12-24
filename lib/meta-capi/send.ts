@@ -142,6 +142,8 @@ export async function sendMetaEvent(input: SendMetaEventInput, options: SendOpti
     return { ok: false, attempts: 0, error: 'build_failed' }
   }
 
+  const userDataKeys = Object.keys(event.user_data)
+
   const url = `https://graph.facebook.com/${config.graphApiVersion}/${encodeURIComponent(config.pixelId)}/events`
   // Token in the body, not the URL, so it never ends up in an access log.
   const body = JSON.stringify({
@@ -182,9 +184,11 @@ export async function sendMetaEvent(input: SendMetaEventInput, options: SendOpti
           attempts: attempt,
           events_received: parsed.events_received,
           fbtrace_id: lastTrace,
+          pixel_id: config.pixelId,
+          user_data_keys: userDataKeys,
           test_mode: Boolean(config.testEventCode),
         })
-        return { ok: true, status: res.status, attempts: attempt, fbtraceId: lastTrace, eventsReceived: parsed.events_received }
+        return { ok: true, status: res.status, attempts: attempt, fbtraceId: lastTrace, eventsReceived: parsed.events_received, userDataKeys }
       }
 
       // Graph API error messages describe the request, never echo user data.

@@ -10,8 +10,9 @@ import { z } from 'zod'
 export const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as const
 export type UtmKey = (typeof UTM_KEYS)[number]
 
-// fb.<subdomainIndex>.<creationTime ms>.<random | fbclid>
-export const FBP_PATTERN = /^fb\.[0-2]\.\d{10,13}\.\d{1,20}$/
+// fb.<subdomainIndex>.<creationTime ms>.<random | fbclid>[.<appendix>]
+// Meta's Parameter Builder adds the short appendix; it must be passed on as is.
+export const FBP_PATTERN = /^fb\.[0-2]\.\d{10,13}\.\d{1,20}(\.[A-Za-z0-9_-]{1,20})?$/
 export const FBC_PATTERN = /^fb\.[0-2]\.\d{10,13}\.[A-Za-z0-9_\-.]{1,500}$/
 const FBCLID_PATTERN = /^[A-Za-z0-9_\-.]{1,500}$/
 
@@ -98,7 +99,12 @@ export function isValidFbc(value: unknown): value is string {
 export function resolveFbc(existing: string | undefined, fbclid: string | null | undefined, now: number = Date.now()): string | undefined {
   const fromClick = generateFbcFromFbclid(fbclid, now)
   if (!fromClick) return isValidFbc(existing) ? existing : undefined
-  if (isValidFbc(existing) && existing.split('.').slice(3).join('.') === fbclid?.trim()) return existing
+  if (isValidFbc(existing)) {
+    // Same click, with or without Meta's appendix: keep the original click time.
+    const click = existing.split('.').slice(3).join('.')
+    const id = fbclid?.trim() ?? ''
+    if (click === id || (click.startsWith(`${id}.`) && /^[A-Za-z0-9_-]{1,20}$/.test(click.slice(id.length + 1)))) return existing
+  }
   return fromClick
 }
 

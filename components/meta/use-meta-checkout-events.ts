@@ -62,19 +62,33 @@ export function useInitiateCheckoutTracking(
           province: c.province || undefined,
         }
       : undefined
-    fetch('/api/meta/initiate-checkout', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId, context, customer }),
-      keepalive: true,
-    })
-      .then((res) => (res.ok ? (res.json() as Promise<TrackingResponse>) : Promise.reject(new Error(`HTTP ${res.status}`))))
+    const body = JSON.stringify({ sessionId, context, customer })
+    // Safe to repeat: the ledger sends each session's event at most once.
+    const send = async (attempt = 1): Promise<TrackingResponse> => {
+      let retry = true
+      try {
+        const res = await fetch('/api/meta/initiate-checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+          keepalive: true,
+        })
+        if (res.ok) return (await res.json()) as TrackingResponse
+        retry = res.status >= 500
+        throw new Error(`HTTP ${res.status}`)
+      } catch (err) {
+        if (!retry || attempt >= 3) throw err
+        await new Promise((resolve) => setTimeout(resolve, 1000 * attempt))
+        return send(attempt + 1)
+      }
+    }
+    send()
       .then((data) => {
         if (data.skipped || !data.eventId || !data.customData) return
         pixelCall('track', 'InitiateCheckout', data.customData, { eventID: data.eventId })
       })
       .catch(() => {
-        // Let a later attempt try again; tracking never surfaces to the customer.
+        // Let a page reload try again; tracking never surfaces to the customer.
         started.current = false
         releaseOncePerTab(flag)
       })

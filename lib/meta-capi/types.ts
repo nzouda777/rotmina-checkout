@@ -81,5 +81,7 @@ export interface SendMetaEventResult {
   attempts: number
   fbtraceId?: string
   eventsReceived?: number
+  /** Names (never values) of the user_data fields sent, e.g. ['em', 'ph', 'fbp']. */
+  userDataKeys?: string[]
   error?: string
 }

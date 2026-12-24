@@ -72,6 +72,8 @@ export async function POST(request: NextRequest) {
       customData: outcome.customData,
       serverSent: outcome.sent,
       duplicate: outcome.duplicate,
+      // Field names only: lets the delivery be checked from the network tab.
+      userDataKeys: outcome.result?.userDataKeys,
     })
   } catch (err) {
     // Tracking must never surface as a checkout error.
