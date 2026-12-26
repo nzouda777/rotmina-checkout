@@ -32,17 +32,18 @@ const RECEIPT_DOC_TYPE = 320
 // 3 = Credit Card (כרטיס אשראי)
 // 4 = Bank Transfer (העברה בנקאית)
 // 5 = PayPal
-// 10 = Other (אחר)
-const PAYMENT_TYPE_MAP: Record<string, number> = {
-  card: 3,        // Credit card
-  credit_card: 3,
-  bit: 10,        // Bit → Other (no specific Bit type in Morning)
-  gift_card: 10,  // Gift card → Other
-  test_card: 3,   // Test card → Credit card
-  cash: 1,
-  check: 2,
-  bank_transfer: 4,
-  paypal: 5,
+// 10 = Payment app (אפליקציית תשלום) — requires appType (error 2438 without it)
+// 11 = Other (אחר) — requires subType
+const PAYMENT_TYPE_MAP: Record<string, { type: number; appType?: number; subType?: number }> = {
+  card: { type: 3 },
+  credit_card: { type: 3 },
+  bit: { type: 10, appType: 1 },        // PaymentAppType 1 = Bit
+  gift_card: { type: 11, subType: 4 },  // OtherSubType 4 = gift voucher (שובר מתנה)
+  test_card: { type: 3 },
+  cash: { type: 1 },
+  check: { type: 2 },
+  bank_transfer: { type: 4 },
+  paypal: { type: 5 },
 }
 
 // ─── Token cache ────────────────────────────────────────────────────────────────
@@ -181,8 +182,8 @@ export async function sendMorningReceipt(
   try {
     const token = await getAccessToken()
 
-    // Map the Tranzila payment method to a Morning payment type code
-    const morningPaymentType = PAYMENT_TYPE_MAP[paymentMethod] ?? PAYMENT_TYPE_MAP['card']
+    // Map the Tranzila payment method to Morning's payment type (and app / sub type)
+    const morningPayment = PAYMENT_TYPE_MAP[paymentMethod] ?? PAYMENT_TYPE_MAP['card']
 
     // Format the payment date (YYYY-MM-DD)
     const payDate = paymentDate
@@ -271,7 +272,7 @@ export async function sendMorningReceipt(
       // Payment details (required for type 320 Tax Invoice/Receipt)
       payment: [
         {
-          type: morningPaymentType,
+          ...morningPayment,
           price: amount,
           currency: getCurrencyCode(currency),
           date: payDate,
@@ -283,7 +284,7 @@ export async function sendMorningReceipt(
       footer: '',
     }
 
-    console.log(`[MORNING] Creating receipt for ${customerEmail} | amount: ${amount} ${currency} | type: ${morningPaymentType} | emailContent: "${remarksText}"`)
+    console.log(`[MORNING] Creating receipt for ${customerEmail} | amount: ${amount} ${currency} | type: ${morningPayment.type} | emailContent: "${remarksText}"`)
     console.log('[MORNING] Full email object being sent:', JSON.stringify(documentPayload.email, null, 2))
 
     const response = await fetch(`${baseUrl}/documents`, {
