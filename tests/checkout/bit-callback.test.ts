@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const db = vi.hoisted(() => ({ row: {} as any }))
 const createShopifyOrder = vi.hoisted(() => vi.fn())
 const debitGiftCard = vi.hoisted(() => vi.fn())
+const sendEmail = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({
@@ -31,7 +32,7 @@ vi.mock('next/server', async (orig) => ({ ...(await orig<any>()), after: () => {
 vi.mock('@/lib/shopify', () => ({ createShopifyOrder }))
 vi.mock('@/lib/gift-cards', () => ({ debitGiftCard, generateGiftCardsForOrder: async () => [] }))
 vi.mock('@/lib/coupons', () => ({ recordSessionDiscountUsage: async () => {} }))
-vi.mock('@/lib/email', () => ({ sendOrderConfirmationEmail: async () => {}, sendAdminOrderNotification: async () => {} }))
+vi.mock('@/lib/email', () => ({ sendOrderConfirmationEmail: sendEmail, sendAdminOrderNotification: async () => ({ success: true }) }))
 vi.mock('@/lib/morning', () => ({ detectPaymentMethod: () => 'bit' }))
 vi.mock('@/lib/morning-receipts', () => ({ issueSessionReceipt: async () => {}, paidReceiptAmount: () => 850 }))
 vi.mock('@/lib/product-titles', () => ({ buildLocalizedReceiptItems: async () => [] }))
@@ -54,6 +55,7 @@ beforeEach(() => {
     return { id: Number(ORDER), name: '#1' }
   })
   debitGiftCard.mockResolvedValue({ balance: 0 })
+  sendEmail.mockResolvedValue({ success: true })
   db.row = {
     id: 's1', shop: 'x.myshopify.com', status: 'pending_bit', order_id: null,
     cart: { items: [], total: 850, currency: 'ILS' },
@@ -76,6 +78,20 @@ describe('Bit callback → Shopify order', () => {
     expect(createShopifyOrder).toHaveBeenCalledTimes(1)
     expect(debitGiftCard).toHaveBeenCalledTimes(1)
     expect(db.row).toMatchObject({ status: 'paid', order_id: ORDER })
+  })
+
+  it('records whether the confirmation email went out', async () => {
+    await call('success')
+    expect(db.row.raw_response._confirmation_email.status).toBe('sent')
+  })
+
+  it('keeps the order when the email fails, and records the failure', async () => {
+    sendEmail.mockResolvedValue({ success: false, error: { message: 'bounced' } })
+    await call('success')
+    expect(db.row).toMatchObject({
+      status: 'paid', order_id: ORDER,
+      raw_response: { _confirmation_email: { status: 'failed', error: 'bounced' } },
+    })
   })
 
   it('does nothing when the order already exists', async () => {

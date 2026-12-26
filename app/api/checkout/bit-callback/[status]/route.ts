@@ -5,7 +5,7 @@ import { claimOrderCreation, saveCreatedOrder, waitForPaidSession } from '@/lib/
 import { isShopifyOrderId } from '@/lib/shopify-order-id'
 import { debitGiftCard, generateGiftCardsForOrder } from '@/lib/gift-cards'
 import { recordSessionDiscountUsage } from '@/lib/coupons'
-import { sendOrderConfirmationEmail, sendAdminOrderNotification } from '@/lib/email'
+import { sendOrderEmails, type EmailRecord } from '@/lib/order-emails'
 import { detectPaymentMethod } from '@/lib/morning'
 import { issueSessionReceipt, paidReceiptAmount } from '@/lib/morning-receipts'
 import { buildLocalizedReceiptItems } from '@/lib/product-titles'
@@ -211,6 +211,7 @@ async function processSuccess(
   const storedGiftCard = session.raw_response?._gift_card
   let remainingBalance: number | undefined
   let generatedGiftCards: any[] = []
+  let confirmationEmail: EmailRecord | undefined
 
   // 1. Debit gift card if applicable
   // (a retry after a failed order creation has already debited it)
@@ -272,61 +273,12 @@ async function processSuccess(
         )
         console.log(`[BIT-CALLBACK][${logId}] ✅ Shopify order created: ${shopifyOrderId}`)
 
-        // 3. Send confirmation email (non-blocking — failure should not abort session update)
-        sendOrderConfirmationEmail({
-          toEmail: customer.email,
-          orderName: String(order.name || order.id),
-          customerName: `${customer.firstName} ${customer.lastName}`,
-          items: session.cart.items.map((item: any) => ({
-            title: item.title,
-            quantity: item.quantity,
-            price: item.price,
-            image: item.image,
-          })),
-          subtotal: session.cart.subtotal,
-          shipping: session.cart.shipping,
-          tax: session.cart.tax,
-          total: session.cart.total,
-          currency: session.cart.currency,
-          shippingAddress: {
-            address: customer.address,
-            city: customer.city,
-            postalCode: customer.postalCode,
-            country: customer.country,
-          },
-          orderStatusUrl: shopifyOrderUrl || undefined,
-          lang: receiptLang,
-        }).catch((emailErr: any) =>
-          console.error(`[BIT-CALLBACK][${logId}] Email send failed (non-fatal):`, emailErr)
-        )
-
-        // Send admin notification (non-blocking)
-        sendAdminOrderNotification({
-          orderName:     String(order.name || order.id),
-          customerName:  `${customer.firstName} ${customer.lastName}`,
-          customerEmail: customer.email,
-          customerPhone: (customer as any).phone,
-          items: session.cart.items.map((item: any) => ({
-            title:    item.title,
-            quantity: item.quantity,
-            price:    item.price,
-          })),
-          subtotal:  session.cart.subtotal,
-          shipping:  session.cart.shipping,
-          tax:       session.cart.tax,
-          total:     session.cart.total,
-          currency:  session.cart.currency,
-          shippingAddress: {
-            address:    customer.address,
-            city:       customer.city,
-            postalCode: customer.postalCode,
-            country:    customer.country,
-          },
-          paymentMethod:  detectPaymentMethod(session.raw_response),
-          orderStatusUrl: shopifyOrderUrl || undefined,
-        }).catch((adminErr: any) =>
-          console.error(`[BIT-CALLBACK][${logId}] Admin notification failed (non-fatal):`, adminErr)
-        )
+        // 3. Customer confirmation + admin notification. Awaited so the outcome is
+        // recorded: /admin/recovery lists the orders whose email did not go out.
+        confirmationEmail = await sendOrderEmails(`[BIT-CALLBACK][${logId}]`, session, customer, {
+          name: String(order.name || order.id),
+          statusUrl: shopifyOrderUrl,
+        })
 
         // 4. Send Morning Receipt (non-blocking)
         // `after` keeps the serverless instance alive past the response — see callback route.
@@ -377,6 +329,7 @@ async function processSuccess(
         bit_callback_status: 'success',
         confirmation_code: confirmationCode,
         shopifyOrderUrl,
+        ...(confirmationEmail ? { _confirmation_email: confirmationEmail } : {}),
         _gift_card: storedGiftCard
           ? { ...storedGiftCard, remainingBalance }
           : null,

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   LayoutDashboard, ShoppingBag, Gift, LogOut,
-  Menu, X, Eye, EyeOff, Loader2, ChevronRight, Ticket, Globe, Truck, ReceiptText, SlidersHorizontal, Users, FileText, Megaphone,
+  Menu, X, Eye, EyeOff, Loader2, ChevronRight, Ticket, Globe, Truck, ReceiptText, SlidersHorizontal, Users, FileText, Megaphone, LifeBuoy,
 } from 'lucide-react'
 import { AdminProvider, useAdmin } from '@/lib/admin-context'
 import { AdminLanguageProvider, useAdminLanguage } from '@/lib/admin-language-context'
@@ -92,6 +92,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   const NAV = [
     { href: '/admin/dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
     { href: '/admin/orders',    label: t('nav.orders'),    icon: ShoppingBag },
+    { href: '/admin/recovery',  label: t('nav.recovery'),  icon: LifeBuoy },
     { href: '/admin/invoices',  label: t('nav.invoices'),  icon: FileText },
     { href: '/admin/marketing', label: t('nav.marketing'), icon: Megaphone },
     { href: '/admin/customers', label: t('nav.customers'), icon: Users },
