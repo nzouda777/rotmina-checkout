@@ -1,5 +1,6 @@
 'use client'
 
+import { isShopifyOrderId } from '@/lib/shopify-order-id'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   Search, ChevronLeft, ChevronRight, Loader2, X,
@@ -282,9 +283,9 @@ export default function CustomersPage() {
                     <div key={o.id} className="flex items-center justify-between gap-2 py-1.5 border-b border-gray-50 last:border-b-0">
                       <div className="min-w-0">
                         <p className="text-xs text-gray-500">{fmtDate(o.created_at)}</p>
-                        {o.order_id && (
+                        {isShopifyOrderId(o.order_id) && (
                           <a
-                            href={`https://${o.shop}/admin/orders`}
+                            href={`https://${o.shop}/admin/orders/${o.order_id}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 font-mono"

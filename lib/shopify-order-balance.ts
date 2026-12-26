@@ -22,6 +22,7 @@
  * recorded on the payment session.
  */
 
+import { isShopifyOrderId } from './shopify-order-id'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { shopifyGraphql } from './shopify-discounts'
 
@@ -78,7 +79,7 @@ export async function findOrdersWithMissingDiscount(): Promise<OrderBalanceIssue
     .limit(500)
   if (error) throw new Error(error.message)
 
-  const candidates = (sessions || []).filter(s => sessionDiscount(s).amount > 0 && /^\d+$/.test(String(s.order_id)))
+  const candidates = (sessions || []).filter(s => sessionDiscount(s).amount > 0 && isShopifyOrderId(s.order_id))
   if (candidates.length === 0) return []
 
   const issues: OrderBalanceIssue[] = []

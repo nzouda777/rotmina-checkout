@@ -1,5 +1,6 @@
 'use client'
 
+import { isShopifyOrderId } from '@/lib/shopify-order-id'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   Search, ChevronLeft, ChevronRight, Loader2, X,
@@ -291,7 +292,7 @@ export default function OrdersPage() {
                           )}
                         </td>
                         <td className="px-4 py-3 text-xs text-gray-400 font-mono">
-                          {s.order_id || '—'}
+                          {isShopifyOrderId(s.order_id) ? s.order_id : '—'}
                         </td>
                       </tr>
                     )
@@ -388,8 +389,8 @@ function DetailContent({
     code?: string; appliedAmount?: number
   } | null
 
-  const shopifyUrl = session.order_id
-    ? `https://${session.shop}/admin/orders`
+  const shopifyUrl = isShopifyOrderId(session.order_id)
+    ? `https://${session.shop}/admin/orders/${session.order_id}`
     : null
 
   return (

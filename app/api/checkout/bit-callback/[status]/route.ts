@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse, after } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createShopifyOrder } from '@/lib/shopify'
+import { claimOrderCreation, saveCreatedOrder, waitForPaidSession } from '@/lib/shopify-order-claim'
+import { isShopifyOrderId } from '@/lib/shopify-order-id'
 import { debitGiftCard, generateGiftCardsForOrder } from '@/lib/gift-cards'
 import { recordSessionDiscountUsage } from '@/lib/coupons'
 import { sendOrderConfirmationEmail, sendAdminOrderNotification } from '@/lib/email'
@@ -114,12 +116,12 @@ async function handleBitCallback(request: NextRequest, status: string) {
       return NextResponse.json({ ok: true })
     }
 
-    if (session.status === 'paid' && session.order_id) {
+    if (session.status === 'paid' && isShopifyOrderId(session.order_id)) {
       console.log(`[BIT-CALLBACK][${logId}] notify: already paid with order ${session.order_id}, no-op`)
       return NextResponse.json({ ok: true })
     }
 
-    if (session.status === 'paid' && !session.order_id) {
+    if (session.status === 'paid' && !isShopifyOrderId(session.order_id)) {
       console.log(`[BIT-CALLBACK][${logId}] notify: session paid but Shopify order missing — retrying order creation`)
     }
 
@@ -172,12 +174,12 @@ async function handleBitCallback(request: NextRequest, status: string) {
     return redirectToErrorUrl(request, 'Session not found')
   }
 
-  if (session.status === 'paid' && session.order_id) {
+  if (session.status === 'paid' && isShopifyOrderId(session.order_id)) {
     console.log(`[BIT-CALLBACK][${logId}] Already paid with order ${session.order_id} — returning success`)
     return redirectToSuccessUrl(request, session, confirmationCode)
   }
 
-  if (session.status === 'paid' && !session.order_id) {
+  if (session.status === 'paid' && !isShopifyOrderId(session.order_id)) {
     console.log(`[BIT-CALLBACK][${logId}] Session paid but Shopify order missing — retrying order creation`)
   }
 
@@ -196,13 +198,25 @@ async function processSuccess(
   callbackCustomer: CustomerInfo | null = null,
 ) {
   const actualSessionId = session.id
+
+  // The browser and Tranzila's webhook both land here for the same payment.
+  const claim = await claimOrderCreation(supabase, actualSessionId)
+  if (claim.state === 'busy') {
+    console.log(`[BIT-CALLBACK][${logId}] Order already being created by another request — waiting for it`)
+    await waitForPaidSession(supabase, actualSessionId)
+    return null
+  }
+
   const customer = (session.customer as CustomerInfo) || callbackCustomer
   const storedGiftCard = session.raw_response?._gift_card
   let remainingBalance: number | undefined
   let generatedGiftCards: any[] = []
 
   // 1. Debit gift card if applicable
-  if (storedGiftCard?.code && storedGiftCard?.appliedAmount > 0) {
+  // (a retry after a failed order creation has already debited it)
+  const alreadyDebited = session.raw_response?.bit_callback_status === 'success'
+  if (alreadyDebited) remainingBalance = storedGiftCard?.remainingBalance
+  if (!alreadyDebited && storedGiftCard?.code && storedGiftCard?.appliedAmount > 0) {
     try {
       console.log(`[BIT-CALLBACK][${logId}] Debiting gift card ${storedGiftCard.code}`)
       const updatedCard = await debitGiftCard({
@@ -223,7 +237,7 @@ async function processSuccess(
   await recordSessionDiscountUsage(`[BIT-CALLBACK][${logId}]`, session)
 
   // 2. Create Shopify order (only if not already done)
-  let shopifyOrderId = session.order_id
+  let shopifyOrderId: string | null = claim.state === 'exists' ? claim.orderId : null
   let shopifyOrderUrl: string | null = null
   const receiptLang: 'he' | 'en' = session.cart?.language === 'en' ? 'en' : 'he'
 
@@ -251,6 +265,7 @@ async function processSuccess(
           giftCard: giftCardInfo,
         })
         shopifyOrderId = String(order.id)
+        await saveCreatedOrder(supabase, actualSessionId, shopifyOrderId)
         shopifyOrderUrl = withCurrencyParam(
           order.order_status_url || `https://${session.shop}/orders/${order.id}`,
           session.cart?.currency

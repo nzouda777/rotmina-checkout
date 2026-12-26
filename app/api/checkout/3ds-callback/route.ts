@@ -2,6 +2,7 @@ import { NextRequest, NextResponse, after } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createTranzilaClient, TranzilaClient } from '@/lib/tranzila'
 import { createShopifyOrder } from '@/lib/shopify'
+import { claimOrderCreation, saveCreatedOrder, waitForPaidSession } from '@/lib/shopify-order-claim'
 import { debitGiftCard, generateGiftCardsForOrder } from '@/lib/gift-cards'
 import { detectPaymentMethod } from '@/lib/morning'
 import { issueSessionReceipt, paidReceiptAmount } from '@/lib/morning-receipts'
@@ -116,6 +117,14 @@ async function handleCallback(request: NextRequest) {
     // ──────────────────────────────────────────────────────────────────
 
     if (isSuccess) {
+      // 3ds-callback, 3ds-complete and callback can all report the same payment.
+      const claim = await claimOrderCreation(supabase, actualSessionId)
+      if (claim.state !== 'claimed') {
+        console.log(`[3DS-CALLBACK] Order handled by another request (${claim.state})`)
+        await waitForPaidSession(supabase, actualSessionId)
+        return redirectToShopify(session, claim.state === 'exists' ? claim.orderId : null)
+      }
+
       // ── Post-payment: Gift card debit + generation ──────────────────
       const storedGiftCard = session.raw_response?._gift_card
       let remainingBalance: number | undefined
@@ -155,7 +164,7 @@ async function handleCallback(request: NextRequest) {
       }
 
       // Créer la commande Shopify
-      let shopifyOrderId = session.order_id
+      let shopifyOrderId: string | null = null
       let shopifyOrderUrl = null
       
       // Build gift card info for Shopify order
@@ -180,6 +189,7 @@ async function handleCallback(request: NextRequest) {
             giftCard: giftCardInfo,
           })
           shopifyOrderId = String(order.id)
+          await saveCreatedOrder(supabase, actualSessionId, shopifyOrderId)
           shopifyOrderUrl = order.order_status_url ? withCurrencyParam(order.order_status_url, session.cart?.currency) : null
           console.log('[3DS-CALLBACK] Shopify order created:', shopifyOrderId, 'status_url:', shopifyOrderUrl)
         } catch (err) {

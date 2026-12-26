@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { randomInt } from 'crypto'
 import { separateGiftCardItems } from '@/lib/gift-card-utils'
 import { getShippingSettings, computeShippingFee } from '@/lib/shipping-settings'
 import { getTaxRules, getTaxRateForCountry } from '@/lib/tax-rules'
@@ -365,11 +364,11 @@ export async function POST(request: NextRequest) {
     console.log(`[SESSION] Final cart total: ${finalCart.total} | subtotal: ${finalCart.subtotal}`)
 
     const supabase = await createClient()
-    const orderId = randomInt(0, 9999) 
 
     const insertPayload: Record<string, any> = {
       shop,
-      order_id: orderId,
+      // order_id stays empty until the Shopify order exists: the payment
+      // callbacks rely on it to know whether the order still has to be created.
       idempotency_key: idempotencyKey,
       cart: finalCart,
       amount: finalCart.total,

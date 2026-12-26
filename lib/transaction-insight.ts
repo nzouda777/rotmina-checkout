@@ -8,6 +8,7 @@
  * since error_message comes from several code paths with inconsistent wording.
  */
 
+import { isShopifyOrderId } from './shopify-order-id'
 import { gatewayFields, gatewayMessage, mismatchSummary, type GatewayField } from './tranzila-response'
 import { describeTranzilaCode, normalizeTranzilaCode } from './tranzila-codes'
 
@@ -328,7 +329,7 @@ export function explainTransaction(session: InsightSessionInput): TransactionIns
         action: { en: 'If a Shopify order was created, cancel it so it is not shipped.', he: 'אם נוצרה הזמנה בשופיפיי, יש לבטל אותה כדי שלא תישלח.' },
       }
     }
-    if (!session.order_id) {
+    if (!isShopifyOrderId(session.order_id)) {
       return {
         outcome: 'attention', method, facts, category: 'order_missing',
         headline: { en: 'Paid — Shopify order missing', he: 'שולם — חסרה הזמנה בשופיפיי' },

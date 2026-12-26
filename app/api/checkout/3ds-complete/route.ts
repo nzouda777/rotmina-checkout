@@ -2,6 +2,8 @@ import { NextRequest, NextResponse, after } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createTranzilaClient, TranzilaClient } from '@/lib/tranzila'
 import { createShopifyOrder } from '@/lib/shopify'
+import { claimOrderCreation, saveCreatedOrder, waitForPaidSession } from '@/lib/shopify-order-claim'
+import { isShopifyOrderId } from '@/lib/shopify-order-id'
 import { debitGiftCard, generateGiftCardsForOrder } from '@/lib/gift-cards'
 import { recordSessionDiscountUsage } from '@/lib/coupons'
 import { sendOrderConfirmationEmail } from '@/lib/email'
@@ -45,7 +47,7 @@ export async function POST(request: NextRequest) {
       console.log('[3DS-COMPLETE] Already paid')
       const shopifyDomain = session.shop || 'rotmina.myshopify.com'
       const shopifyOrderUrl = withCurrencyParam(
-        `https://${shopifyDomain}/pages/success${session.order_id ? `?order_id=${session.order_id}` : ''}`,
+        `https://${shopifyDomain}/pages/success${isShopifyOrderId(session.order_id) ? `?order_id=${session.order_id}` : ''}`,
         session.cart?.currency
       )
 
@@ -113,6 +115,22 @@ export async function POST(request: NextRequest) {
     })
 
     if (isSuccess) {
+      // 3ds-callback, 3ds-complete and callback can all report the same payment.
+      const claim = await claimOrderCreation(supabase, sessionId)
+      if (claim.state !== 'claimed') {
+        console.log(`[3DS-COMPLETE] Order handled by another request (${claim.state})`)
+        await waitForPaidSession(supabase, sessionId)
+        return NextResponse.json({
+          success: true,
+          confirmationCode: confirmationCode || trackId,
+          alreadyProcessed: true,
+          shopifyOrderUrl: withCurrencyParam(
+            `https://${session.shop || 'rotmina.myshopify.com'}/pages/success${claim.state === 'exists' ? `?order_id=${claim.orderId}` : ''}`,
+            session.cart?.currency
+          ),
+        })
+      }
+
       // ── Post-payment: Gift card debit + generation ──────────────────
       const storedGiftCard = session.raw_response?._gift_card
       let remainingBalance: number | undefined
@@ -152,7 +170,7 @@ export async function POST(request: NextRequest) {
       }
 
       // Create Shopify order
-      let shopifyOrderId = session.order_id
+      let shopifyOrderId: string | null = null
       let shopifyOrderUrl: string | undefined
 
       let giftCardInfo: GiftCardInfo | undefined
@@ -176,6 +194,7 @@ export async function POST(request: NextRequest) {
             giftCard: giftCardInfo,
           })
           shopifyOrderId = String(order.id)
+          await saveCreatedOrder(supabase, sessionId, shopifyOrderId)
           const shopifyDomain = session.shop || 'rotmina.myshopify.com'
           shopifyOrderUrl = withCurrencyParam(
             `https://${shopifyDomain}/pages/success?order_id=${shopifyOrderId}`,

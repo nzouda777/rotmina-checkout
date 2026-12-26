@@ -1,5 +1,6 @@
 'use client'
 
+import { isShopifyOrderId } from '@/lib/shopify-order-id'
 import { useState, useEffect, useCallback } from 'react'
 import {
   FileText, RefreshCw, Search, Loader2, AlertCircle, AlertTriangle,
@@ -396,7 +397,7 @@ export default function InvoicesPage() {
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap text-gray-900">{formatAmount(amount, currency, lang)}</td>
                     <td className="px-4 py-3 whitespace-nowrap">
-                      {row.order_id ? (
+                      {isShopifyOrderId(row.order_id) ? (
                         <a
                           href={`https://${row.shop}/admin/orders/${row.order_id}`}
                           target="_blank" rel="noreferrer"

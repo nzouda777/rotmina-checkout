@@ -2,6 +2,7 @@ import { NextRequest, NextResponse, after } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createTranzilaClient, TranzilaClient } from '@/lib/tranzila'
 import { createShopifyOrder } from '@/lib/shopify'
+import { realShopifyOrderId } from '@/lib/shopify-order-id'
 import { debitGiftCard, generateGiftCardsForOrder, validateGiftCard } from '@/lib/gift-cards'
 import { recordSessionDiscountUsage } from '@/lib/coupons'
 import { sendOrderConfirmationEmail, sendAdminOrderNotification } from '@/lib/email'
@@ -371,7 +372,7 @@ export async function POST(request: NextRequest) {
         )
       }
 
-      let shopifyOrderId = session.order_id
+      let shopifyOrderId: string | null = realShopifyOrderId(session.order_id)
       let shopifyOrderUrl: string | undefined
 
       // Re-read the session so session.customer is populated (saved by the lock update above)

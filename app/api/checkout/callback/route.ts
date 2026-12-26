@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse, after } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createShopifyOrder } from '@/lib/shopify'
+import { claimOrderCreation, saveCreatedOrder, waitForPaidSession } from '@/lib/shopify-order-claim'
+import { isShopifyOrderId } from '@/lib/shopify-order-id'
 import { generateGiftCardsForOrder } from '@/lib/gift-cards'
 import { sendOrderConfirmationEmail, sendAdminOrderNotification } from '@/lib/email'
 import { detectPaymentMethod } from '@/lib/morning'
@@ -70,9 +72,9 @@ export async function POST(request: NextRequest) {
     console.log(`[CALLBACK][${logId}] Session found: ${actualSessionId} | current status: ${session.status} | order_id: ${session.order_id ?? 'none'}`)
 
     // Idempotency guard — if session is paid AND the Shopify order already exists, just redirect.
-    // If paid but order_id is null (order creation failed on a previous attempt), fall through
+    // If paid but order_id is not a real order (order creation failed on a previous attempt), fall through
     // and retry order creation so we don't permanently lose the order.
-    if (session.status === 'paid' && session.order_id) {
+    if (session.status === 'paid' && isShopifyOrderId(session.order_id)) {
       console.log(`[CALLBACK][${logId}] Session already paid with Shopify order ${session.order_id}, returning success`)
       const baseUrl = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin
       return breakoutRedirect(
@@ -81,18 +83,29 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (session.status === 'paid' && !session.order_id) {
+    if (session.status === 'paid' && !isShopifyOrderId(session.order_id)) {
       console.log(`[CALLBACK][${logId}] Session paid but Shopify order missing — retrying order creation`)
     }
 
-    let shopifyOrderId = session.order_id
+    let shopifyOrderId: string | null = null
     let shopifyOrderUrl: string | null = null
     const receiptLang: 'he' | 'en' = session.cart?.language === 'en' ? 'en' : 'he'
 
     // Use the ConfirmationCode from this callback or fall back to the one already stored
     const txnId = ConfirmationCode || session.tranzila_transaction_id || `TZ-${Date.now()}`
 
-    if (isSuccess ) {
+    if (isSuccess) {
+      // The browser and Tranzila can both report the same payment.
+      const claim = await claimOrderCreation(supabase, actualSessionId)
+      if (claim.state !== 'claimed') {
+        console.log(`[CALLBACK][${logId}] Order ${claim.state === 'exists' ? `already exists: ${claim.orderId}` : 'already being created by another request'}`)
+        await waitForPaidSession(supabase, actualSessionId)
+        return breakoutRedirect(
+          withCurrencyParam(`https://${session.shop}/pages/success?session=${actualSessionId}`, session.cart?.currency),
+          actualSessionId
+        )
+      }
+
       if (!session.customer) {
         console.error(`[CALLBACK][${logId}] Cannot create Shopify order: session.customer is null. Session data:`, JSON.stringify({ id: actualSessionId, status: session.status, cart_items: session.cart?.items?.length }))
       } else {
@@ -111,15 +124,7 @@ export async function POST(request: NextRequest) {
           console.log(`[CALLBACK][${logId}] ✅ Shopify order created: ${shopifyOrderId} | url: ${shopifyOrderUrl}`)
 
           // Persist order_id immediately so it is never lost if the full update below fails
-          const { error: earlyOrderSaveError } = await supabase
-            .from('payment_sessions')
-            .update({ order_id: shopifyOrderId, updated_at: new Date().toISOString() })
-            .eq('id', actualSessionId)
-          if (earlyOrderSaveError) {
-            console.error(`[CALLBACK][${logId}] ⚠️ Early order_id save failed (non-fatal):`, earlyOrderSaveError)
-          } else {
-            console.log(`[CALLBACK][${logId}] order_id saved early: ${shopifyOrderId}`)
-          }
+          await saveCreatedOrder(supabase, actualSessionId, shopifyOrderId)
 
           // Send confirmation email (non-blocking)
           const customer = session.customer as CustomerInfo
@@ -247,7 +252,8 @@ export async function POST(request: NextRequest) {
           _gift_card: (session.raw_response as any)?._gift_card || undefined,
           _coupon: (session.raw_response as any)?._coupon || undefined,
         },
-        order_id: shopifyOrderId,
+        // A declined attempt says nothing about the order: leave order_id alone.
+        ...(isSuccess ? { order_id: shopifyOrderId } : {}),
         tranzila_transaction_id: txnId,
         updated_at: new Date().toISOString(),
       })
