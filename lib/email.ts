@@ -4,6 +4,7 @@ import { GiftCardBuyerEmail } from '@/components/emails/gift-card-buyer-email'
 import { OrderConfirmationEmail } from '@/components/emails/order-confirmation-email'
 import { AdminOrderNotificationEmail } from '@/components/emails/admin-order-notification-email'
 import * as React from 'react'
+import { alertOrderFailure } from './order-alerts'
 
 const ADMIN_EMAIL = 'Brand@rotmina.com'
 
@@ -138,7 +139,9 @@ export async function sendAdminOrderNotification(params: {
   }
 }
 
-export async function sendOrderConfirmationEmail(params: {
+type OrderConfirmationParams = {
+  /** payment_sessions.id, to identify the order when the email fails. */
+  sessionId: string
   toEmail: string
   orderName: string
   customerName: string
@@ -157,7 +160,21 @@ export async function sendOrderConfirmationEmail(params: {
   orderStatusUrl?: string
   /** Checkout language — drives the email's text and currency formatting locale. Defaults to 'he'. */
   lang?: 'he' | 'en'
-}) {
+}
+
+/** Never rejects. A failure is reported by email to the developer. */
+export async function sendOrderConfirmationEmail(params: OrderConfirmationParams) {
+  const result = await deliverOrderConfirmation(params)
+  if (!result.success) {
+    alertOrderFailure({
+      step: 'email', sessionId: params.sessionId, source: 'sendOrderConfirmationEmail',
+      error: result.error, details: { orderName: params.orderName, to: params.toEmail },
+    })
+  }
+  return result
+}
+
+async function deliverOrderConfirmation(params: OrderConfirmationParams) {
   if (!resend) {
     console.warn('[EMAIL] Missing RESEND_API_KEY or uninitialized Resend instance. Skipping order confirmation.')
     return { success: false, error: 'Missing API Key' }
@@ -192,6 +209,6 @@ export async function sendOrderConfirmationEmail(params: {
     return { success: true, data }
   } catch (err: any) {
     console.error('[EMAIL] Exception sending order confirmation:', err)
-    return { success: false, error: err.message }
+    return { success: false, error: err }
   }
 }

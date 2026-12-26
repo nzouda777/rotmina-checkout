@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { sanitizeGatewayResponse } from '@/lib/tranzila-response'
+import { alertOrderFailure } from '@/lib/order-alerts'
 
 /**
  * Reset a payment session status back to 'pending' when the user cancels
@@ -77,6 +78,14 @@ export async function POST(request: NextRequest) {
     if (updateError) {
       console.error('[SESSION-RESET] Failed to reset session:', updateError)
       return NextResponse.json({ error: 'Failed to reset session' }, { status: 500 })
+    }
+
+    // Reasons recorded by the server were already reported by the route that saw them.
+    if (lastFailure && !serverMessage) {
+      alertOrderFailure({
+        step: 'payment', sessionId, source: `checkout (${lastFailure.method || 'navigateur'})`,
+        error: new Error(clientMessage || 'Payment declined'), details: lastFailure,
+      })
     }
 
     console.log(`[SESSION-RESET] Session ${sessionId} reset from '${session.status}' to 'pending'`)

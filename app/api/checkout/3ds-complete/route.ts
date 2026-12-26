@@ -13,6 +13,7 @@ import { buildLocalizedReceiptItems } from '@/lib/product-titles'
 import { withCurrencyParam } from '@/lib/currency'
 import type { PaymentSession, CustomerInfo, GiftCardInfo } from '@/lib/types'
 import { trackPurchaseForSession } from '@/lib/meta-capi/events'
+import { alertIfPaidWithoutOrder, alertOrderFailure } from '@/lib/order-alerts'
 
 /**
  * Manual 3DS complete endpoint — called by the frontend after the 3DS challenge
@@ -207,6 +208,7 @@ export async function POST(request: NextRequest) {
             const customerInfo = session.customer as CustomerInfo
             console.log(`[3DS-COMPLETE][${sessionId}] Sending order confirmation email...`)
             await sendOrderConfirmationEmail({
+              sessionId,
               toEmail: customerInfo.email,
               orderName: String(order.name || order.id),
               customerName: `${customerInfo.firstName} ${customerInfo.lastName}`,
@@ -277,6 +279,7 @@ export async function POST(request: NextRequest) {
         .eq('id', sessionId)
 
       // Meta Purchase (CAPI) — payment confirmed server-to-server by complete3DS.
+      after(() => alertIfPaidWithoutOrder(sessionId, '3ds-complete'))
       after(() => trackPurchaseForSession(sessionId, '[3DS-COMPLETE]'))
 
       return NextResponse.json({
@@ -314,6 +317,7 @@ export async function POST(request: NextRequest) {
       }
 
       console.log('[3DS-COMPLETE] Transaction DECLINED:', { errorMsg, processorCode })
+      alertOrderFailure({ step: 'payment', sessionId, source: '3ds-complete', error: new Error(errorMsg), details: completeResponse })
 
       await supabase
         .from('payment_sessions')

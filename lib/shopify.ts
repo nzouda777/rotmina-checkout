@@ -1,4 +1,5 @@
 import { ShopifyOrderCreateData } from './types'
+import { alertOrderFailure } from './order-alerts'
 import { separateGiftCardItems } from './gift-card-utils'
 import { toE164, COUNTRY_DEFAULT_DIAL } from './phone'
 import { getStateName } from './states'
@@ -43,7 +44,20 @@ function parseVariantId(raw: string | number | undefined): number | undefined {
   return parsed
 }
 
-export async function createShopifyOrder({ session, customer, transactionId, giftCard, coupon }: ShopifyOrderCreateData) {
+/** Create the order in Shopify. A failure is reported by email, then rethrown. */
+export async function createShopifyOrder(params: ShopifyOrderCreateData) {
+  try {
+    return await postShopifyOrder(params)
+  } catch (error) {
+    alertOrderFailure({
+      step: 'shopify_order', sessionId: params.session?.id, source: 'createShopifyOrder', error,
+      details: { transactionId: params.transactionId },
+    })
+    throw error
+  }
+}
+
+async function postShopifyOrder({ session, customer, transactionId, giftCard, coupon }: ShopifyOrderCreateData) {
   if (!SHOPIFY_STORE_DOMAIN || !SHOPIFY_ACCESS_TOKEN) {
     throw new Error('Missing Shopify configuration in environment variables')
   }

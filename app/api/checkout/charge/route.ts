@@ -12,6 +12,7 @@ import { buildLocalizedReceiptItems } from '@/lib/product-titles'
 import { isPayableCurrency, tranzilaCurrencyCode, tranzilaChargeCurrency, getExchangeRate, withCurrencyParam } from '@/lib/currency'
 import type { PaymentSession, CustomerInfo, GiftCardInfo } from '@/lib/types'
 import { recordClientContext, trackPurchaseForSession } from '@/lib/meta-capi/events'
+import { alertIfPaidWithoutOrder, alertOrderFailure } from '@/lib/order-alerts'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -128,6 +129,7 @@ async function createOrderAndNotify(params: {
   try {
     console.log(`[CHARGE][${logId}] Sending order confirmation email...`)
     await sendOrderConfirmationEmail({
+      sessionId: session.id,
       toEmail: customerInfo.email,
       orderName: String(order.name || order.id),
       customerName: `${customerInfo.firstName} ${customerInfo.lastName}`,
@@ -179,6 +181,7 @@ async function createOrderAndNotify(params: {
 export async function POST(request: NextRequest) {
   const logId = Math.random().toString(36).substring(7)
   console.log(`[CHARGE][${logId}] Request started`)
+  let chargeSessionId: string | undefined
 
   try {
     const body = await request.json()
@@ -202,6 +205,7 @@ export async function POST(request: NextRequest) {
       lang: bodyLang,
     } = body
 
+    chargeSessionId = sessionId
     console.log(`[CHARGE][${logId}] Session: ${sessionId} | Method: ${paymentMethod}`)
     console.log(`[CHARGE][${logId}] Gift card: Code=${giftCardCode || 'none'}, Amount=${giftCardAmount}`)
     console.log(`[CHARGE][${logId}] Israeli ID: ${israeliId || 'none'}`)
@@ -366,6 +370,7 @@ export async function POST(request: NextRequest) {
           .from('payment_sessions')
           .update({ status: 'failed', error_message: 'Failed to process gift card payment' })
           .eq('id', sessionId)
+        alertOrderFailure({ step: 'payment', sessionId, source: 'charge (gift card)', error: new Error('Failed to process gift card payment') })
         return NextResponse.json(
           { success: false, error: 'Failed to process gift card payment. Please try again.' },
           { status: 500 }
@@ -409,7 +414,9 @@ export async function POST(request: NextRequest) {
           .eq('id', sessionId)
 
         // Confirmation email (non-blocking)
-        sendOrderConfirmationEmail({
+        // `after`: a bare call can be cut off once the response is sent.
+        after(() => sendOrderConfirmationEmail({
+          sessionId,
           toEmail: customerForOrder.email,
           orderName: String(order.name || order.id),
           customerName: `${customerForOrder.firstName} ${customerForOrder.lastName}`,
@@ -432,9 +439,7 @@ export async function POST(request: NextRequest) {
           },
           orderStatusUrl: shopifyOrderUrl,
           lang: receiptLang,
-        }).catch((emailErr: any) =>
-          console.error(`[CHARGE][${logId}] Confirmation email failed (non-fatal):`, emailErr)
-        )
+        }))
 
         // Admin notification (non-blocking)
         sendAdminOrderNotification({
@@ -500,6 +505,7 @@ export async function POST(request: NextRequest) {
         .eq('id', sessionId)
 
       // Meta Purchase (CAPI) — once per session, guarded by the event ledger.
+      after(() => alertIfPaidWithoutOrder(sessionId, 'charge'))
       after(() => trackPurchaseForSession(sessionId, `[CHARGE][${logId}]`))
 
       return NextResponse.json({
@@ -653,6 +659,7 @@ export async function POST(request: NextRequest) {
             .from('payment_sessions')
             .update({ status: 'failed', error_message: errMsg })
             .eq('id', sessionId)
+          alertOrderFailure({ step: 'payment', sessionId, source: 'charge (Bit init)', error: new Error(errMsg), details: bitResult })
           return NextResponse.json({ error: errMsg }, { status: 500 })
         }
 
@@ -684,6 +691,7 @@ export async function POST(request: NextRequest) {
           .from('payment_sessions')
           .update({ status: 'failed', error_message: bitErr.message })
           .eq('id', sessionId)
+        alertOrderFailure({ step: 'payment', sessionId, source: 'charge (Bit init)', error: bitErr })
         return NextResponse.json({ error: 'Bit payment initialization failed', detail: bitErr.message }, { status: 500 })
       }
     }
@@ -714,6 +722,10 @@ export async function POST(request: NextRequest) {
 
       if (!thtk) {
         console.error(`[CHARGE][${logId}] thtk is null — TRANZILA_TERMINAL_PASSWORD is missing or incorrect.`)
+        alertOrderFailure({
+          step: 'payment', sessionId, source: 'charge (card)',
+          error: new Error('Tranzila handshake failed (thtk null): card payments are unavailable'),
+        })
         await supabase.from('payment_sessions').update({ status: 'pending' }).eq('id', sessionId)
         return NextResponse.json(
           { error: 'Card payment is temporarily unavailable. Please try Bit payment or contact support.' },
@@ -752,6 +764,7 @@ export async function POST(request: NextRequest) {
 
   } catch (error: any) {
     console.error(`[CHARGE] CRITICAL ERROR:`, error)
+    alertOrderFailure({ step: 'payment', sessionId: chargeSessionId, source: 'charge', error })
     return NextResponse.json(
       { error: 'Payment processing failed', detail: error.message },
       { status: 500 }

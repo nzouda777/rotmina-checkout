@@ -1,3 +1,4 @@
+import { alertOrderFailure } from './order-alerts'
 import { realShopifyOrderId } from './shopify-order-id'
 
 /**
@@ -63,6 +64,12 @@ export async function saveCreatedOrder(supabase: any, sessionId: string, orderId
     const { error } = await supabase.from('payment_sessions').update({ order_id: orderId }).eq('id', sessionId)
     if (!error) return
     console.error(`[ORDER-CLAIM] Saving order ${orderId} on session ${sessionId} failed (attempt ${attempt}):`, error.message)
+    if (attempt === 3) {
+      alertOrderFailure({
+        step: 'shopify_order', sessionId, source: 'saveCreatedOrder',
+        error: new Error(`Commande Shopify ${orderId} créée, mais non enregistrée sur la session : ${error.message}`),
+      })
+    }
   }
 }
 

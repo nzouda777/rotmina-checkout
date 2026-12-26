@@ -11,6 +11,8 @@ import { buildLocalizedReceiptItems } from '@/lib/product-titles'
 import { withCurrencyParam } from '@/lib/currency'
 import type { PaymentSession, CustomerInfo, GiftCardInfo } from '@/lib/types'
 import { trackPurchaseForSession } from '@/lib/meta-capi/events'
+import { alertIfPaidWithoutOrder, alertOrderFailure } from '@/lib/order-alerts'
+import { sendOrderEmails } from '@/lib/order-emails'
 
 // Tranzila peut appeler en GET ou POST selon la config
 export async function GET(request: NextRequest) {
@@ -192,6 +194,9 @@ async function handleCallback(request: NextRequest) {
           await saveCreatedOrder(supabase, actualSessionId, shopifyOrderId)
           shopifyOrderUrl = order.order_status_url ? withCurrencyParam(order.order_status_url, session.cart?.currency) : null
           console.log('[3DS-CALLBACK] Shopify order created:', shopifyOrderId, 'status_url:', shopifyOrderUrl)
+
+          const emailOrder = { name: String(order.name || order.id), statusUrl: shopifyOrderUrl }
+          after(() => sendOrderEmails('[3DS-CALLBACK]', session, session.customer as CustomerInfo, emailOrder))
         } catch (err) {
           console.error('[3DS-CALLBACK] Shopify order failed:', err)
         }
@@ -241,6 +246,7 @@ async function handleCallback(request: NextRequest) {
         .eq('id', actualSessionId)
 
       // Meta Purchase (CAPI) — payment confirmed server-to-server by complete3DS.
+      after(() => alertIfPaidWithoutOrder(actualSessionId, '3ds-callback'))
       after(() => trackPurchaseForSession(actualSessionId, '[3DS-CALLBACK]'))
 
       // Redirect to Shopify native success page
@@ -259,11 +265,13 @@ async function handleCallback(request: NextRequest) {
         .eq('id', actualSessionId)
 
       console.log('[3DS-CALLBACK] Payment failed after 3DS Complete:', errorMsg)
+      alertOrderFailure({ step: 'payment', sessionId: actualSessionId, source: '3ds-callback', error: new Error(errorMsg), details: completeResponse })
       return redirectToError(errorMsg, sessionId, errorMsg)
     }
 
   } catch (error: any) {
     console.error('[3DS-CALLBACK] CRITICAL ERROR:', error)
+    alertOrderFailure({ step: 'payment', source: '3ds-callback', error })
     return redirectToError('Erreur interne du serveur')
   }
 }

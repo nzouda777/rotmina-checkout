@@ -21,6 +21,7 @@
 
 import { createClient as createSupabaseClient, type SupabaseClient } from '@supabase/supabase-js'
 import { sendMorningReceiptLogged, detectPaymentMethod, searchMorningDocuments, type MorningReceiptParams, type MorningReceiptResult, type MorningDocumentSummary } from './morning'
+import { alertOrderFailure } from './order-alerts'
 import { buildLocalizedReceiptItems } from './product-titles'
 
 /** A 'sending' claim older than this is considered dead (function killed mid-way). */
@@ -63,13 +64,30 @@ export function isMissingTrackingColumns(error: { code?: string; message?: strin
  * @param options.requireTracking  Manual resends set this: refuse to send when
  *                  the bookkeeping is unavailable instead of sending blind.
  *
- * Never rejects.
+ * Never rejects. A failure is reported by email.
  */
 export async function issueSessionReceipt(
   tag: string,
   sessionId: string,
   params: MorningReceiptParams,
   options: { requireTracking?: boolean } = {}
+): Promise<IssueReceiptResult> {
+  const result = await issueReceiptOnce(tag, sessionId, params, options)
+  if (!result.success && !result.skipped) {
+    alertOrderFailure({
+      step: 'receipt', sessionId, source: `issueSessionReceipt ${tag}`,
+      error: new Error(result.error || 'Morning receipt failed'),
+      details: { amount: params.amount, currency: params.currency, paymentMethod: params.paymentMethod, lang: params.lang },
+    })
+  }
+  return result
+}
+
+async function issueReceiptOnce(
+  tag: string,
+  sessionId: string,
+  params: MorningReceiptParams,
+  options: { requireTracking?: boolean }
 ): Promise<IssueReceiptResult> {
   let supabase: SupabaseClient
   try {

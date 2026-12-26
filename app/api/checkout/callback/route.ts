@@ -14,12 +14,14 @@ import type { PaymentSession, CustomerInfo } from '@/lib/types'
 import { tranzilaCodeMessage } from '@/lib/tranzila-codes'
 import { gatewayMessage } from '@/lib/tranzila-response'
 import { trackPurchaseForSession } from '@/lib/meta-capi/events'
+import { alertIfPaidWithoutOrder, alertOrderFailure } from '@/lib/order-alerts'
 
 
 // Callback from Tranzila after payment (hosted fields success_url / fail_url)
 export async function POST(request: NextRequest) {
   const logId = Math.random().toString(36).substring(7)
   console.log(`[CALLBACK][${logId}] Tranzila callback received`)
+  let callbackSessionId: string | undefined
 
   try {
     const formData = await request.formData()
@@ -54,6 +56,7 @@ export async function POST(request: NextRequest) {
 
     // Try to find the session ID from merchant_data first, fallback to index
     const sessionId = params.merchant_data || index
+    callbackSessionId = sessionId
 
     console.log(`[CALLBACK][${logId}] Looking up session: ${sessionId}`)
 
@@ -108,6 +111,10 @@ export async function POST(request: NextRequest) {
 
       if (!session.customer) {
         console.error(`[CALLBACK][${logId}] Cannot create Shopify order: session.customer is null. Session data:`, JSON.stringify({ id: actualSessionId, status: session.status, cart_items: session.cart?.items?.length }))
+        alertOrderFailure({
+          step: 'shopify_order', sessionId: actualSessionId, source: 'callback',
+          error: new Error('Paiement reçu sans coordonnées client : commande Shopify impossible'), details: params,
+        })
       } else {
         try {
           console.log(`[CALLBACK][${logId}] Creating Shopify order | txnId: ${txnId}`)
@@ -128,7 +135,9 @@ export async function POST(request: NextRequest) {
 
           // Send confirmation email (non-blocking)
           const customer = session.customer as CustomerInfo
-          sendOrderConfirmationEmail({
+          // `after`: a bare call can be cut off once the response is sent.
+          after(() => sendOrderConfirmationEmail({
+            sessionId:    actualSessionId,
             toEmail:      customer.email,
             orderName:    String(order.name || order.id),
             customerName: `${customer.firstName} ${customer.lastName}`,
@@ -151,9 +160,7 @@ export async function POST(request: NextRequest) {
             },
             orderStatusUrl: shopifyOrderUrl ?? undefined,
             lang: receiptLang,
-          }).catch((emailErr: any) =>
-            console.error(`[CALLBACK][${logId}] Email send failed (non-fatal):`, emailErr)
-          )
+          }))
 
           // Send admin notification (non-blocking)
           sendAdminOrderNotification({
@@ -259,7 +266,17 @@ export async function POST(request: NextRequest) {
       })
       .eq('id', actualSessionId)
 
+    if (!isSuccess) {
+      alertOrderFailure({ step: 'payment', sessionId: actualSessionId, source: 'callback', error: new Error(errorMsg), details: params })
+    }
+
     if (updateError) {
+      if (isSuccess) {
+        alertOrderFailure({
+          step: 'payment', sessionId: actualSessionId, source: 'callback',
+          error: new Error(`Client débité, mais session non mise à jour : ${updateError.message}`), details: params,
+        })
+      }
       console.error(`[CALLBACK][${logId}] DB update failed:`, updateError)
       return NextResponse.json({ error: 'Failed to update session' }, { status: 500 })
     }
@@ -267,6 +284,7 @@ export async function POST(request: NextRequest) {
     console.log(`[CALLBACK][${logId}] Session updated to: ${isSuccess ? 'paid' : 'failed'} | order_id: ${shopifyOrderId ?? 'none'}`)
 
     // Meta Purchase (CAPI) — once per session, guarded by the event ledger.
+    if (isSuccess) after(() => alertIfPaidWithoutOrder(actualSessionId, 'callback'))
     if (isSuccess) after(() => trackPurchaseForSession(actualSessionId, `[CALLBACK][${logId}]`))
 
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin
@@ -277,6 +295,7 @@ export async function POST(request: NextRequest) {
     return breakoutRedirect(redirectUrl, actualSessionId, errorMsg)
   } catch (error) {
     console.error(`[CALLBACK][${logId}] CRITICAL ERROR:`, error)
+    alertOrderFailure({ step: 'payment', sessionId: callbackSessionId, source: 'callback', error })
     return NextResponse.json({ error: 'Callback processing failed' }, { status: 500 })
   }
 }

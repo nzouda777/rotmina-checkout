@@ -13,6 +13,7 @@ import { withCurrencyParam } from '@/lib/currency'
 import { gatewayMessage } from '@/lib/tranzila-response'
 import type { PaymentSession, CustomerInfo, GiftCardInfo } from '@/lib/types'
 import { trackPurchaseForSession } from '@/lib/meta-capi/events'
+import { alertIfPaidWithoutOrder, alertOrderFailure } from '@/lib/order-alerts'
 
 export async function GET(
   request: NextRequest,
@@ -153,6 +154,14 @@ async function handleBitCallback(request: NextRequest, status: string) {
       })
       .eq('id', sessionId)
 
+    // A cancellation is the customer's choice, not a failure.
+    if (status === 'failure') {
+      alertOrderFailure({
+        step: 'payment', sessionId, source: 'bit-callback/failure',
+        error: new Error(tzMessage ? `Bit payment failure: ${tzMessage}` : 'Bit payment failure'), details: tzResponse,
+      })
+    }
+
     return redirectToErrorUrl(request, `Bit payment was ${status}.`, sessionId)
   }
 
@@ -246,6 +255,11 @@ async function processSuccess(
     if (!customer) {
       console.error(`[BIT-CALLBACK][${logId}] Customer info missing — cannot create Shopify order. Session: ${session.id}`)
       // Do not throw — still mark session paid so the customer isn't stuck
+      alertOrderFailure({
+        step: 'shopify_order', sessionId: actualSessionId, source: 'bit-callback',
+        error: new Error('Paiement Bit reçu sans coordonnées client : commande Shopify impossible'),
+        details: { confirmationCode },
+      })
     } else {
       const giftCardInfo: GiftCardInfo | undefined = storedGiftCard
         ? {
@@ -342,9 +356,14 @@ async function processSuccess(
 
   if (updateErr) {
     console.error(`[BIT-CALLBACK][${logId}] DB update failed:`, updateErr)
+    alertOrderFailure({
+      step: 'payment', sessionId: actualSessionId, source: 'bit-callback',
+      error: new Error(`Client débité, mais session non mise à jour : ${updateErr.message}`), details: { confirmationCode },
+    })
   } else {
     console.log(`[BIT-CALLBACK][${logId}] ✅ Session ${actualSessionId} → paid`)
     // Meta Purchase (CAPI) — once per session, guarded by the event ledger.
+    after(() => alertIfPaidWithoutOrder(actualSessionId, 'bit-callback'))
     after(() => trackPurchaseForSession(actualSessionId, `[BIT-CALLBACK][${logId}]`))
   }
 

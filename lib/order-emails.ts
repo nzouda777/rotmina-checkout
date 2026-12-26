@@ -43,7 +43,7 @@ export async function sendOrderEmails(
 
   const [toCustomer, toAdmin] = await Promise.allSettled([
     sendOrderConfirmationEmail({
-      ...common, items, toEmail: customer.email, lang: cart.language === 'en' ? 'en' : 'he',
+      ...common, items, sessionId: session.id, toEmail: customer.email, lang: cart.language === 'en' ? 'en' : 'he',
     }),
     sendAdminOrderNotification({
       ...common, items, customerEmail: customer.email, customerPhone: customer.phone,
