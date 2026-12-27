@@ -562,6 +562,7 @@ export default function CheckoutPage() {
                 displayRate={displayRate}
                 onRemoveItem={step !== 'processing' ? handleRemoveItem : undefined}
                 removingItemId={removingItemId}
+                country={customerInfo.country || undefined}
               />
             </div>
           </div>

@@ -11,6 +11,7 @@ import { useLanguage } from '@/lib/language-context'
 import { storeUrl } from '@/lib/store-url'
 import { TERMS_TEXT_EN, TERMS_TEXT_HE } from '@/lib/terms'
 import { CouponForm } from '@/components/checkout/coupon-form'
+import { getMaxInstallments } from '@/lib/installments'
 import { isPayableCurrency } from '@/lib/currency'
 import { gatewayMessage, sanitizeGatewayResponse } from '@/lib/tranzila-response'
 import { describeTranzilaCode } from '@/lib/tranzila-codes'
@@ -47,26 +48,6 @@ interface PaymentFormProps {
   appliedCoupon: AppliedCoupon | null
   onCouponApply: (coupon: AppliedCoupon) => void
   onCouponRemove: () => void
-}
-
-function getMaxInstallments(amount: number, currency: string, country: string): number {
-  if (country.toLowerCase() !== 'israel' && country.toUpperCase() !== 'IL') return 1
-
-  let rate = 1.0
-  const normalizedCurrency = currency.toUpperCase()
-  if (normalizedCurrency === 'USD') rate = 3.7
-  else if (normalizedCurrency === 'EUR') rate = 4.0
-  else if (normalizedCurrency === 'GBP') rate = 4.7
-  else if (normalizedCurrency === 'CHF') rate = 4.1
-  else if (normalizedCurrency === 'CAD') rate = 2.7
-  else if (normalizedCurrency === 'AUD') rate = 2.4
-
-  const amountInILS = amount * rate
-  if (amountInILS < 500) return 1
-  if (amountInILS >= 1500) return 6
-  if (amountInILS >= 1300) return 4
-  if (amountInILS >= 900) return 3
-  return 2
 }
 
 function getErrorHint(msg: string): string {

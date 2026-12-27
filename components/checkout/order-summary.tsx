@@ -7,6 +7,7 @@ import { useLanguage } from '@/lib/language-context'
 import { getProductTitle, translateVariant } from '@/lib/translations'
 import { isGiftCardProduct } from '@/lib/gift-card-utils'
 import { storeUrl } from '@/lib/store-url'
+import { getMaxInstallments } from '@/lib/installments'
 
 interface OrderSummaryProps {
   cartData: CartData
@@ -22,8 +23,10 @@ interface OrderSummaryProps {
   displayRate?: number
   onRemoveItem?: (itemId: string) => void
   removingItemId?: string | null
+  // Shipping country: installments are offered in Israel only.
+  country?: string
 }
-export function OrderSummary({ cartData, giftCardAmount = 0, giftCardCode, couponAmount = 0, couponCode, taxOverride, displayCurrency, displayRate = 1, onRemoveItem, removingItemId }: OrderSummaryProps) {
+export function OrderSummary({ cartData, giftCardAmount = 0, giftCardCode, couponAmount = 0, couponCode, taxOverride, displayCurrency, displayRate = 1, onRemoveItem, removingItemId, country = 'Israel' }: OrderSummaryProps) {
   const displayTax = taxOverride !== undefined ? taxOverride : cartData.tax
   const displayTotal = taxOverride !== undefined
     ? Math.round((cartData.subtotal + cartData.shipping + taxOverride) * 100) / 100
@@ -32,6 +35,15 @@ export function OrderSummary({ cartData, giftCardAmount = 0, giftCardCode, coupo
   const { t, lang } = useLanguage()
 
   const finalTotal = Math.max(displayTotal - couponAmount - giftCardAmount, 0)
+
+  // Line under the total, as in the storefront cart. Installments: Hebrew only.
+  const maxInstallments = lang === 'he'
+    ? getMaxInstallments(finalTotal, displayCurrency || cartData.currency, country)
+    : 1
+  const totalNote = [
+    maxInstallments > 1 && t('orderSummaryExtra.installments').replace('{max}', String(maxInstallments)),
+    t('orderSummaryExtra.returns'),
+  ].filter(Boolean).join(' | ')
 
   // When Shopify has already discounted the subtotal, show the original price
   // crossed out so the discount line makes the math visually consistent.
@@ -222,6 +234,8 @@ export function OrderSummary({ cartData, giftCardAmount = 0, giftCardCode, coupo
               </span>
             </div>
           </div>
+          {/* Hebrew starts at the right edge; English sits under the amount, also on the right. */}
+          <p dir={lang === 'he' ? 'rtl' : 'ltr'} className="mt-1 text-sm leading-snug text-foreground text-right whitespace-nowrap">{totalNote}</p>
         </div>
 
         {/* Return to site */}

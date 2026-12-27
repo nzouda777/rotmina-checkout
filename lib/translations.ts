@@ -863,6 +863,15 @@ export const translations = {
       en: 'Keep Exploring...',
       he: 'המשיכי לגלות את הקולקציה...',
     },
+    // Hebrew checkout only (see order-summary.tsx).
+    installments: {
+      en: 'Up to {max} installments',
+      he: 'עד {max} תשלומים',
+    },
+    returns: {
+      en: 'Returns within 14 days',
+      he: 'החזרות תוך 14 יום',
+    },
   },
 
   // ─── Success Modal (popup design) ────────────────────
